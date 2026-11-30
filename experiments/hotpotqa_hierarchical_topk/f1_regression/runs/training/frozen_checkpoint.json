@@ -1,0 +1,62 @@
+{
+  "selection_split": "val",
+  "selection_rule": [
+    "validation BCE ascending",
+    "epoch ascending"
+  ],
+  "configuration": {
+    "model": "bert-base-uncased",
+    "revision": "86b5e0934494bd15c9632b12f734a8a67f723594",
+    "seed": 42,
+    "device": "cuda:0",
+    "mixed_precision": "fp16",
+    "learning_rate": 2e-05,
+    "train_batch_size": 32,
+    "max_sequence_length": 128,
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.1,
+    "gradient_clip": 1.0,
+    "score_lambda": 0.1,
+    "epochs": 3
+  },
+  "sources": {
+    "metrics": {
+      "path": "experiments/hotpotqa_hierarchical_topk/data/per_question_metrics.jsonl",
+      "sha256": "79302a1b772f3595a645132d7a57b2b6ac1e695d5639b80ff462589e8e6889a1"
+    },
+    "validation_report": {
+      "path": "experiments/hotpotqa_hierarchical_topk/runs/analysis/validation_report.json",
+      "sha256": "beacef847fc5c9ae89779ab2ca5b1f834a5ac731264e676be8256ae0ad5a2c2b"
+    },
+    "split_manifest": {
+      "path": "experiments/hotpotqa_hierarchical_topk/data/splits/split_manifest.json",
+      "sha256": "b2c3a975b9b2666909c8e21b6a27b72aa315a29d358a6f8db88b6cbbebf542b7"
+    },
+    "label_config_path": {
+      "path": "experiments/hotpotqa_hierarchical_topk/configs/label_settings.json",
+      "sha256": "8673f36207286e7763cf9eddb39af20a6ab2c22914e9a1d60625b141f6b471b6"
+    },
+    "training_config_path": {
+      "path": "experiments/hotpotqa_hierarchical_topk/configs/training_settings.json",
+      "sha256": "7af6a2e4421074faaa9053619b4038a9bde7d5769e5a1632c71362f9bbc96793"
+    },
+    "settings_path": {
+      "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/configs/regression_settings.json",
+      "sha256": "e898eef43108894d972d83deda3b991173a06408d28650c59aeb5fac9e699d54"
+    }
+  },
+  "epoch": 3,
+  "validation_bce": 0.5976642578125,
+  "weights": {
+    "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/runs/training/checkpoints/epoch_03/pytorch_model.bin",
+    "sha256": "3b57920a70b5d06c97cb3e467b6f897ceacde9c8ccbbd12b67e830ff1b02059e"
+  },
+  "model_config": {
+    "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/runs/training/checkpoints/epoch_03/config.json",
+    "sha256": "1150f896b7eef1ae1ce9bbbacc5b068148433e2f8fc1779896d1b4dc7bfa3b22"
+  },
+  "validation_cache": {
+    "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/runs/training/checkpoints/epoch_03/validation_f1.jsonl",
+    "sha256": "040b221363df8736f97d598b9706b547a40a1c5e9dac00cd6642cbcdb97a50ae"
+  }
+}

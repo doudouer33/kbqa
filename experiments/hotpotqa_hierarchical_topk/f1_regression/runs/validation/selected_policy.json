@@ -1,0 +1,158 @@
+{
+  "selection_split": "val",
+  "protocol": {
+    "version": 1,
+    "checkpoint": {
+      "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/runs/training/frozen_checkpoint.json",
+      "sha256": "a911b4db0f89a2508b1f1df2729b3f1c6b0a905c2a62f1ada6827fc7387a17d5"
+    },
+    "checkpoint_selection": [
+      "validation BCE ascending",
+      "epoch ascending"
+    ],
+    "population": "all questions in each frozen split",
+    "model_input": [
+      "question"
+    ],
+    "candidate_ks": [
+      0,
+      1,
+      2,
+      3,
+      10
+    ],
+    "epsilon_validation_grid": [
+      0.0,
+      0.01,
+      0.02,
+      0.03,
+      0.04,
+      0.05,
+      0.06,
+      0.07,
+      0.08,
+      0.09,
+      0.1,
+      0.11,
+      0.12,
+      0.13,
+      0.14,
+      0.15,
+      0.16,
+      0.17,
+      0.18,
+      0.19,
+      0.2,
+      0.21,
+      0.22,
+      0.23,
+      0.24,
+      0.25,
+      0.26,
+      0.27,
+      0.28,
+      0.29,
+      0.3
+    ],
+    "epsilon_decision": "smallest k with predicted F1 >= max predicted F1 - epsilon",
+    "epsilon_selection": [
+      "score descending",
+      "mean F1 descending",
+      "mean context tokens ascending",
+      "epsilon ascending"
+    ],
+    "type_rule_selection": [
+      "score descending",
+      "mean F1 descending",
+      "mean context tokens ascending",
+      "k_bridge ascending",
+      "k_comparison ascending"
+    ],
+    "type_rule_input": "dataset-provided type metadata",
+    "score_lambda": 0.1,
+    "token_scale": 1000,
+    "oracle": {
+      "objective": "maximum actual Answer F1",
+      "tie_atol": 1e-12,
+      "tie_break": [
+        "context tokens ascending",
+        "k ascending"
+      ]
+    },
+    "matched_cost": "split-specific linear interpolation on adjacent fixed k and on their upper convex hull; null outside",
+    "shuffle": {
+      "repeats": 1000,
+      "seed": 42,
+      "rng": "NumPy Generator(PCG64), freshly seeded for each split",
+      "unit": "permutation of the model's selected k across frozen QID order",
+      "std_ddof": 1,
+      "interval": "empirical [2.5%, 97.5%] quantiles, linear interpolation",
+      "score_percentile": "midrank empirical percentile",
+      "score_upper_tail": "(1 + count(shuffled score >= actual score)) / (1 + repeats)"
+    },
+    "evidence": "Sentence Evidence Recall Lower Bound for offline analysis only",
+    "code": {
+      "common.py": {
+        "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/scripts/common.py",
+        "sha256": "3da421e02b58a5d67bc5622b39459c0dcc5ea83867ec0c528bf81a982762edda"
+      },
+      "evaluate.py": {
+        "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/scripts/evaluate.py",
+        "sha256": "4d586d780e798e2456df249b0220f9d50db991998f3eeeef81ca7e16ac50ac3e"
+      },
+      "evidence.py": {
+        "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/scripts/evidence.py",
+        "sha256": "bd6bcef13debf6cbf829020a748c6c5950d3caae80e5d1372527c2ba1547297a"
+      },
+      "figures.py": {
+        "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/scripts/figures.py",
+        "sha256": "74480927611d16329ea8699707a4a57a0c59f26a1a433b4db0578d978144dbd2"
+      },
+      "model.py": {
+        "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/scripts/model.py",
+        "sha256": "f9677cedf7c2a9e7059c7b7a8d2f39d99813abe0f58ffcb4bb9871671ad70f02"
+      },
+      "policies.py": {
+        "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/scripts/policies.py",
+        "sha256": "87cc13280146c6eee1947610a96c2b1cc3fc00e419dcfc454b3907e2dea14ab7"
+      },
+      "predict.py": {
+        "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/scripts/predict.py",
+        "sha256": "68f0000a72893f8e2c85ba14b605ac78bcce57332b3dae5b2e4d60759ee76350"
+      },
+      "protocol.py": {
+        "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/scripts/protocol.py",
+        "sha256": "16ac9abc803557c4f4ed5b1b7d1e2c72d8969569535043d57d3032dd35341b31"
+      },
+      "train.py": {
+        "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/scripts/train.py",
+        "sha256": "cc7e854659c23fca4a31907aea0bcf94aa84eb2f346ae7813bcd749a402a1887"
+      }
+    }
+  },
+  "validation_prediction_manifest": {
+    "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/runs/validation/prediction_manifest.json",
+    "sha256": "d69737797687f2177040981eedb825fee11520bb2316c6e0a043279c35c7d285"
+  },
+  "epsilon": 0.05,
+  "type_rule": {
+    "k_bridge": 3,
+    "k_comparison": 2
+  },
+  "validation_selection_metrics": {
+    "bert": {
+      "mean_f1": 0.5312194805194805,
+      "mean_em": 0.448,
+      "mean_context_tokens": 232.194,
+      "mean_selected_k": 2.646,
+      "score": 0.5080000805194805
+    },
+    "type_rule": {
+      "mean_f1": 0.5365235209235208,
+      "mean_em": 0.46,
+      "mean_context_tokens": 243.984,
+      "mean_selected_k": 2.802,
+      "score": 0.5121251209235208
+    }
+  }
+}

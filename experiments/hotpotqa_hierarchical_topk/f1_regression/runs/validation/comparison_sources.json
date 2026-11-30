@@ -1,0 +1,57 @@
+{
+  "historical_classification_results": {
+    "path": "experiments/hotpotqa_hierarchical_topk/runs/evaluation/validation/results.csv",
+    "sha256": "f1140809ad2dce0a6125780e43ad2acd832dbc4adc165033a6dfe86fb8105d9f"
+  },
+  "fixed_line": [
+    {
+      "k": 0,
+      "mean_context_tokens": 0.0,
+      "mean_f1": 0.31514617604617606
+    },
+    {
+      "k": 1,
+      "mean_context_tokens": 94.768,
+      "mean_f1": 0.4978513708513709
+    },
+    {
+      "k": 2,
+      "mean_context_tokens": 177.822,
+      "mean_f1": 0.5276458874458874
+    },
+    {
+      "k": 3,
+      "mean_context_tokens": 259.996,
+      "mean_f1": 0.535218759018759
+    },
+    {
+      "k": 10,
+      "mean_context_tokens": 799.792,
+      "mean_f1": 0.5454070707070707
+    }
+  ],
+  "fixed_upper_hull": [
+    {
+      "mean_context_tokens": 0.0,
+      "mean_f1": 0.31514617604617606
+    },
+    {
+      "mean_context_tokens": 94.768,
+      "mean_f1": 0.4978513708513709
+    },
+    {
+      "mean_context_tokens": 177.822,
+      "mean_f1": 0.5276458874458874
+    },
+    {
+      "mean_context_tokens": 259.996,
+      "mean_f1": 0.535218759018759
+    },
+    {
+      "mean_context_tokens": 799.792,
+      "mean_f1": 0.5454070707070707
+    }
+  ],
+  "shuffle_matched_cost": "mean of per-permutation baseline F1 and delta",
+  "sample_count": 500
+}

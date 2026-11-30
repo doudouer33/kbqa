@@ -1,0 +1,5 @@
+__pycache__/
+*.tmp
+/runs/training/checkpoints/
+/runs/training/.training.lock
+/runs/*/predicted_f1.jsonl

@@ -1,0 +1,22 @@
+{
+  "split": "test",
+  "candidate_ks": [
+    0,
+    1,
+    2,
+    3,
+    10
+  ],
+  "checkpoint": {
+    "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/runs/training/frozen_checkpoint.json",
+    "sha256": "a911b4db0f89a2508b1f1df2729b3f1c6b0a905c2a62f1ada6827fc7387a17d5"
+  },
+  "predictions": {
+    "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/runs/test/predicted_f1.jsonl",
+    "sha256": "a1064c7bc412b8ffe0995e2170641026694d2f4d0ba2b2f396754863daecd6bb"
+  },
+  "selected_policy": {
+    "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/runs/validation/selected_policy.json",
+    "sha256": "41595dd0c6196624e7324f9a9a1f5ffec7ea6110e28bf1b42f3f93f90e66499c"
+  }
+}

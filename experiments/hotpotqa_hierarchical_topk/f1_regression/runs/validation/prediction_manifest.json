@@ -1,0 +1,18 @@
+{
+  "split": "val",
+  "candidate_ks": [
+    0,
+    1,
+    2,
+    3,
+    10
+  ],
+  "checkpoint": {
+    "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/runs/training/frozen_checkpoint.json",
+    "sha256": "a911b4db0f89a2508b1f1df2729b3f1c6b0a905c2a62f1ada6827fc7387a17d5"
+  },
+  "predictions": {
+    "path": "experiments/hotpotqa_hierarchical_topk/f1_regression/runs/validation/predicted_f1.jsonl",
+    "sha256": "040b221363df8736f97d598b9706b547a40a1c5e9dac00cd6642cbcdb97a50ae"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "epochs": 3,
+  "candidate_ks": [0, 1, 2, 3, 10],
+  "epsilon_hundredths": [0, 30],
+  "shuffle_repeats": 1000,
+  "shuffle_seed": 42
+}

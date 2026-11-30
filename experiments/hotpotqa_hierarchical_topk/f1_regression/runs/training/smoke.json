@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "sample_count": 8,
+  "output_shape": [
+    8,
+    5
+  ],
+  "train_bce": 0.6655884742736816,
+  "validation_bce_on_smoke_sample": 0.6397730827331543,
+  "continuous_targets_verified": true,
+  "zero_targets_verified": true,
+  "encoder_updated": true,
+  "epsilon_rule_verified": true
+}

@@ -1,0 +1,69 @@
+{
+  "metric": "Sentence Evidence Recall Lower Bound",
+  "by_k": {
+    "0": {
+      "valid_count": 500,
+      "missing_count": 0,
+      "valid_questions_with_unknown_gold_matches": 0,
+      "missing_reasons": {}
+    },
+    "1": {
+      "valid_count": 500,
+      "missing_count": 0,
+      "valid_questions_with_unknown_gold_matches": 0,
+      "missing_reasons": {}
+    },
+    "2": {
+      "valid_count": 500,
+      "missing_count": 0,
+      "valid_questions_with_unknown_gold_matches": 0,
+      "missing_reasons": {}
+    },
+    "3": {
+      "valid_count": 500,
+      "missing_count": 0,
+      "valid_questions_with_unknown_gold_matches": 0,
+      "missing_reasons": {}
+    },
+    "10": {
+      "valid_count": 500,
+      "missing_count": 0,
+      "valid_questions_with_unknown_gold_matches": 0,
+      "missing_reasons": {}
+    }
+  },
+  "source_method": "Scheme D literal sentence matching on prompt-verified, rendered Reader contexts",
+  "unknown_policy": "Uncertain sentences remain in the original denominator and contribute no hit.",
+  "sources": {
+    "metadata": {
+      "path": "experiments/hotpotqa_train_5000_bert/data/metadata.json",
+      "sha256": "7fca5346302aac5d10abcbf7a7eca9ab97b6c692df456df0128c1b195a894830"
+    },
+    "curves": {
+      "path": "experiments/hotpotqa_train_5000_bert/data/curves.jsonl",
+      "sha256": "cda08d2b7472a1644ca34090da776fbc8742d34921cfa96946e1d8c487e82c86"
+    },
+    "validated_contexts": {
+      "0": {
+        "path": "experiments/hotpotqa_train_5000/runs/predictions/hotpotqa_train_5000_seed42_k0/oner_qa_qwen_hotpotqa_train_5000_k0/contexts.jsonl",
+        "sha256": "a0a464efbe99658481b870ee788354963f5f4ada759bce05650bb1ff0d337909"
+      },
+      "1": {
+        "path": "experiments/hotpotqa_train_5000/runs/predictions/hotpotqa_train_5000_seed42/oner_qa_qwen_hotpotqa_train_5000____prompt_set_1___bm25_retrieval_count__1___distractor_count__1/contexts.jsonl",
+        "sha256": "cddf2f0ad3f175c1b8bae7bd46daa3b986eed0edfc5bcaf7d46287f71ab9e34e"
+      },
+      "2": {
+        "path": "experiments/hotpotqa_train_5000/runs/predictions/hotpotqa_train_5000_seed42/oner_qa_qwen_hotpotqa_train_5000____prompt_set_1___bm25_retrieval_count__2___distractor_count__1/contexts.jsonl",
+        "sha256": "e6fc95afbe22c88d0b7cdb9d93a5ca34b5b0a581c09f83496790f849dbaab743"
+      },
+      "3": {
+        "path": "experiments/hotpotqa_train_5000/runs/predictions/hotpotqa_train_5000_seed42/oner_qa_qwen_hotpotqa_train_5000____prompt_set_1___bm25_retrieval_count__3___distractor_count__1/contexts.jsonl",
+        "sha256": "bcb97a82c96ed9151916b55d50966ed2babe7eb0e7f5d302b39b4747d8c9845f"
+      },
+      "10": {
+        "path": "experiments/hotpotqa_train_5000/runs/predictions/hotpotqa_train_5000_seed42/oner_qa_qwen_hotpotqa_train_5000____prompt_set_1___bm25_retrieval_count__10___distractor_count__1/contexts.jsonl",
+        "sha256": "7392099289719452a0a565546620940a3364045925a33746d70812e16b0ec535"
+      }
+    }
+  }
+}
