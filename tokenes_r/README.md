@@ -78,6 +78,8 @@ g0_smoke --resume --only-reader 14b
 
 同一配置加 `--resume` 恢复，两个 Reader 的配置和输出目录在两个阶段保持一致。`--only-reader` 只决定本阶段发给哪个 Reader 请求，整份汇总仍包含两者的分母。已提交的成功检索和终态生成会复用，未写入的观测与 API 失败可补跑。短列表、重复段落或检索错误会保留尝试记录，恢复时重新检索相应题目。改动实验配置后使用新目录。客户端中断于服务返回与本地提交之间时，恢复可能重发该请求。
 
+NAS 隔离重试使用 `python -m tokenes_r.ops.seed_p2_retry <原运行目录> <新运行目录> --release-14b <新 release>`，继承五题检索和二十条已验证 7B 观测，并保留来源及单独诊断。A800 使用 `ops/p2_nas_reader.py` 将该 14B 进程的临时目录、缓存和异常转储定向到私有 NAS 运行目录。该启动器关闭独立前端进程和前缀缓存，使用 `--check` 可在 GPU 屏蔽环境验证 NAS 路径。实际命令和 release 见 PROGRESS.md。
+
 ### P1 运行产物与评分候选
 
 - `manifest.json` 和 `questions.jsonl` 保存配置、版本、源码指纹和完整问题清单。检索成功后，两个 Reader 共用 `retrieval.jsonl` 的 top-8 和 `contexts.jsonl` 的四种排列。
@@ -108,4 +110,4 @@ E1 保留八类标签策略，包括同观测 DARS 式。E2 比较固定 k/上�
 
 ## 当前状态
 
-P0 盘点与 P1 CPU 验证已完成。P2 的隔离 ES、NAS 权重和 7B 阶段已验收。14B 在前缀缓存的 Triton CUDA 路径崩溃，P2 获得 21/40 条有效主观测，整体未通过。共享 7B 已恢复。下轮先验证兼容的 14B 部署，再冻结 release 和运行目录。最新结果、审计位置和恢复配置见 [PROGRESS.md](PROGRESS.md)。
+P0 盘点与 P1 CPU 验证已完成。P2 的 NAS 隔离重试完成，14B 的 20 次请求均正常返回，5 条未按要求单独输出答案行。共 35/40 条有效主观测，P2 验收仍未通过。共享 7B 已恢复。最新结果、审计位置和恢复配置见 [PROGRESS.md](PROGRESS.md)。

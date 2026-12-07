@@ -1,20 +1,20 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-08（P2 14B 引擎故障，原 7B 已恢复）
+最后更新：2026-12-08（NAS 重试 14B 正常生成，5 条格式失败，原 7B 已恢复）
 
 ## 1. 当前状态
 
-- 当前阶段：按用户授权执行 P2 provisional Smoke Test。隔离 ES、NAS 权重和 7B 阶段已验收。GPU 3 的 14B 实测遇到引擎故障，原共享 7B 已按原参数恢复。
+- 当前阶段：P2 provisional Smoke Test 的 NAS 隔离重试已完成。14B 的 20 个请求都正常完成，15 条符合末行格式。GPU 3 已恢复为原共享 7B 服务。
 - 科学依据：TokenES-R_v2_正式实验方案.md，2026-12-05 版，2026-12-07 已同步工程与实验边界。
 - 当前目标：验证固定 top-8 段落顺序变化对 Qwen2.5-14B/7B 在 HotpotQA 训练题上的正确性影响。
-- 实验状态：P2 有效主观测 21/40、同输入诊断 1/2、检索 5/5。7B 阶段通过，14B 引擎故障导致 P2 未通过。正式 G0 尚未运行。
+- 实验状态：NAS 重试有效主观测 35/40、同输入诊断 2/2、有效检索 5/5。两模型的 40 次主请求均保存可核实的 token 计数。5 条 14B 格式失败，P2 验收仍未通过。正式 G0 尚未运行。
 - 已完成：独立的 G0 预试 CLI、数据与排列、薄适配器、增量 journal、评分及统计。P1 的 HTTP 测试仅连接本机临时模拟服务，使用合成题和合成响应。
 
 | 项目 | 状态 |
 | --- | --- |
 | P0：环境及旧代码摸底 | DONE |
 | P1：G0 最小闭环实现 | DONE |
-| P2：Smoke test | NOT_PASSED / 14B_ENGINE_FAILURE / 7B_RESTORED |
+| P2：Smoke test | NAS_RETRY_NOT_PASSED / 14B_FORMAT_ERROR / 7B_RESTORED |
 | P3：G0 正式运行 | NOT_STARTED |
 | G0 / G0′ / G1 | NOT_RUN |
 | G2-A / G2-B / G2-C | NOT_RUN |
@@ -67,7 +67,7 @@
 
 ## 4. 阻塞与交接
 
-- **P2 续跑。** 隔离 ES、NAS 权重和原 7B 均可用。下一轮先在获授权的窗口确认可用的 14B 推理配置，并预留或隔离 A800 临时盘的故障转储空间。现有运行目录保留故障审计。完全相同的配置才使用原目录 `--resume`，修改 14B 部署配置后冻结新的 release 并使用新运行目录。[P2_RUNBOOK.md](P2_RUNBOOK.md)
+- **P2 续跑。** 隔离 ES、NAS 权重和原 7B 均可用。NAS 隔离且关闭前缀缓存的 14B 已通过服务生成与恢复检查。下一轮先验证两个 Reader 都能遵守独立末行格式，再冻结新配置。保留现有两轮审计和本轮候选参数，同配置恢复会复用已写入的终态记录。[P2_RUNBOOK.md](P2_RUNBOOK.md)
 - **P2 建议。** 在同一目录先用 `--only-reader 7b`，获准切换并核实 14B 后用 `--resume --only-reader 14b`。预期 5 次有效检索、20 种题目与顺序组合、每 Reader 20 条有效观测。核对共享上下文、唯一键、末行、引擎 usage、耗时及恢复去重。每个 Reader 在线时各复测一条原序输入，诊断单列。之后冻结 Prompt、解码和格式失败口径。正式 G0 另需正式索引、生成方式及 10% 门槛确认。
 - **可直接复查的命令。** 以下从本机仓库根执行。完整测试和 P2 启动命令见 README。
 
@@ -125,7 +125,7 @@ export G0_7B_RELEASE=qwen25-7b-p2-sha256:1acc0527705e0d5a8588581d85bf92ed427ec4d
 export G0_14B_RELEASE=qwen25-14b-p2-sha256:8db24b1e790d1fbce245500480bce7515ad65ceb57b64c439bc33d6ad0be9bc3
 ```
 
-### 实际生成与验收
+### 首轮实际生成与验收
 
 | Reader | 完整题数 | 有效观测数 | 原序 Acc | 扰动 Acc | 翻转题数 / 翻转率 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -159,7 +159,7 @@ export G0_14B_RELEASE=qwen25-14b-p2-sha256:8db24b1e790d1fbce245500480bce7515ad65
 - 本次专用 18001 转发已取消，随后以 `ssh -S <本轮 control> -O exit a800` 关闭专用连接，远端 8003、本机 18001 均无监听。原 `18000:localhost:8002` 转发和私有 ES 19220 在线。ES、权重、数据、SQLite、诊断和所有日志均保留。14B 全启动和故障日志保存在 `tokenes_r/cache/p2-smoke-001-preflight/14b-vllm-full.log`，独立审计为 `14b-independent-audit.json`，恢复核验为 `7b-restored-service.json`、`7b-restored-remote.log` 及 `manual-7b-recovery.log`。
 - **P2 未通过（14B 推理故障）。** 检索 5/5、有效主观测 21/40、同输入诊断 1/2。禁止用 14B 的部分成功记录估计完整题翻转率。200 题 G0、G1 和 G2 均未启动。
 
-正式 G0 配置暂不冻结。保持 `g0-en-v1-candidate`、`temperature=0`、`top_p=1`、`max_tokens=256`、并发 1 和完整题翻转率作为下轮 smoke 候选。建议先验证当前 A800 14B 关闭前缀缓存的部署，单独确认连续共享前缀的合成输入能生成，确保异常转储使用有余量的隔离环境。通过后再冻结新的 14B release 和两模型共享配置，并复测 40 条主观测及两个诊断。若正式实验需要前缀缓存，先在与 GPU 驱动、Triton、CUDA 兼容的环境独立验收该路径。正式 G0 使用 Wikipedia `20231101.en` 与 Pyserini BM25，另行确认 200 题清单及 14B 翻转率初定 10% 门槛。[NVIDIA CUDA 兼容性说明](https://docs.nvidia.com/deploy/cuda-compatibility/)
+正式 G0 配置暂不冻结。NAS 重试已验证 14B 关闭前缀缓存的运行方式及故障转储隔离。14B 的 5 条格式失败保留原始输出和评分状态。下一轮宜先定稿更明确要求换行的共享 Prompt，并在独立 run 中用固定样本验证，保持 `temperature=0`、`top_p=1`、`max_tokens=256`、并发 1 和完整题翻转率候选口径。正式 G0 使用 Wikipedia `20231101.en` 与 Pyserini BM25，另行确认 200 题清单及 14B 翻转率初定 10% 门槛。
 
 ## 6. 会话日志（追加，保留历史）
 
@@ -244,6 +244,23 @@ export G0_14B_RELEASE=qwen25-14b-p2-sha256:8db24b1e790d1fbce245500480bce7515ad65
 - 完成 7B 验收后，A800 只读复查退出 0。GPU 3 UUID 和现有 7B 的 PID 2024036、tmux 会话、8002 端口均与执行前相同，卡上仍余 1,936 MiB，8003 空闲。核对日志为 `a800-before-switch-readonly.log`。现有 7B 继续在线。
 - 用户明确授权现在切换。`authorized-switch-preflight.log` 记录停机前检查，确认同一个 7B PID、GPU 3 UUID、端口和空队列。为应对 SSH 连接波动，在 A800 以专用 tmux 执行切换与恢复保护，停止前完成脚本语法和只读检查。14B 使用原 runbook 的启动参数，15 分钟保护到期或 14B 提前退出时走原 7B 恢复流程。
 - 14B 服务身份、分词和第一条生成通过，后续前缀缓存路径使引擎崩溃。原 7B 经保存本次故障转储和手动启动后通过恢复验收。故障、已落盘数据和正式 G0 的候选调整见第 5 节。
+
+### 2026-12-08 — NAS 隔离重试准备
+
+- 用户要求仅清理确认可安全处理的系统盘残留，将本轮 14B 可写路径移至 NAS，并明确授权再次切换 GPU 3。A800 容器盘实测 4,723,216,384 字节可用，用户缓存 `.cache`、`.triton` 各扫描到 65,536 和 53,248 字节。只清理上轮 14B 的遗留 IPC socket，容量无可测变化。前一轮故障转储继续保留在 NAS。
+- A800 新运行目录 `/nas/luoyichen/vllm-deploy/tokenes-r-p2-14b-002`。合成异常的转储与 Python 临时目录探针均落在 NAS。新的 14B release 关闭前缀缓存和独立前端进程，固定上一轮已经校验的权重。保持原样题、共享检索、Prompt 和解码。
+- 新运行目录 `tokenes_r/cache/g0/p2-smoke-nas-002`，配置 `192567103d777244a64064855cf04a1a9365698968717cda1142d98de138abbe`。仅继承原运行的 5 条已验证检索、20 条有效 7B 主观测和 1 次单独 7B 诊断。原 14B 失败记录完整保留在原 run。11 项既有 CPU 测试通过。本轮 A800 运行文件与审计副本保存在 NAS，PowerEdge 使用既有本机 ES 与样本数据。
+- 遗留 socket 清理命令的初次 `awk` 引用报错。随后的 A800 `ss -xalH` 复查确认该旧地址无活动 socket，原 7B 健康。没有删除旧数据或缓存目录。
+
+### 2026-12-08 — NAS 重试实际结果
+
+- 采用 `tokenes_r/ops/p2_nas_reader.py`。包装器核对 vLLM 源 SHA-256 后，只对该 14B 进程重定向硬编码的异常转储路径，保持共享 vLLM 安装原样。14B 临时目录、缓存、日志、故障转储均位于其 NAS 运行目录。新 release 为 `qwen25-14b-p2-nas-sha256:642bedea72fba5f5e03ad312865b89e29f85559fe67224f779177810f5cc7a6a`。GPU 3、TP=1、BF16、32768 上下文、最多 4 序列、显存配置 0.60、swap 0、eager。实际 14B PID `2775711`、前缀缓存关闭、vLLM `0.6.1.post1`，31 个合成输入 token IDs 与本机相符。部署和检查命令保存在 `tokenes_r/cache/p2-nas-retry-002/`。
+- `python -m tokenes_r.ops.seed_p2_retry tokenes_r/cache/g0/p2-smoke-001 tokenes_r/cache/g0/p2-smoke-nas-002 --release-14b <上述 release>` 已验证。新旧运行来源随导入的检索和 7B 记录逐条保存。`bash tokenes_r/cache/p2-nas-retry-002/observe.command.sh --resume --only-reader 7b` 退出 0。`--resume --only-reader 14b` 实际生成及完成态去重核对均退出 2，原因是已保存的格式失败。后者、独立诊断与 7B 恢复检查前后的 SQLite 快照相同。ES 主分片查询计数始终为 6（包含 1 次基线），两轮实验合计只有 5 次有效检索。
+- 14B 20 个请求全部完成，API 失败、截断、引擎 token 不一致均为 0。两 Reader 在 20 个对应输入上的段落 ID、原始次序、完整 messages 和 token ID 序列相同。14B 输入总计 16,972 token，输出总计 1,482 token。5 条 `format_error` 的 `Final answer:` 与推理出现在同一行，按既有协议保留原始输出且不给 Acc。具体记录见 `format-audit.log` 和 `independent-audit.json`。
+- 14B 有效 15/20，Acc、EM、F1 均为 13/15（86.67%）。原序有效 3 条，三项均为 2/3。扰动序有效 12 条，三项均为 11/12。完整题 3/5，翻转 1/3（33.33%）。7B 复用首轮 20/20，有效完整题 5/5，翻转 1/5，质量与成本沿用首轮。14B wall time 54.09 秒、活跃请求时间 43.320 秒、0.462 请求/秒、34.21 输出 token/秒。逐请求平均 2.166 秒、中位 1.797 秒、P95 3.844 秒、最大 5.266 秒。
+- 14B 同输入诊断单列保存，耗时 3.148 秒，799 输入和 125 输出 token。原始响应全文、最终答案、评分、token 数和完成原因均与对应主观测一致。诊断总数 2/2（7B 复用首轮诊断），主观测 35/40 有效。P2 因 5 条格式失败仍未通过，200 题 G0、G1 和 G2 未启动。
+- A800 保护脚本正常停止 14B，并按原配置恢复 `qwen25-8002`，新 PID `2776323`。远端 8002、本机 18000 均验证可用，版本、模型和分词结果与切换前一致。本轮 18001 转发和专用 SSH 已关闭。A800 容器盘恢复后实测仍可用 4,722,978,816 字节，14B 实际运行未产生额外异常转储。
+- 两轮工作站运行记录和日志归档到 `/nas/luoyichen/vllm-deploy/tokenes-r-p2-14b-002/client-audit/`，校验两轮 SQLite、重试汇总、独立审计、恢复日志和首轮故障日志共 6 个关键文件。14B 原生服务日志和 7B 恢复日志也保存在 NAS。验收摘要位于 `tokenes_r/cache/g0/p2-smoke-nas-002/summary.json`，本机复核目录为 `tokenes_r/cache/p2-nas-retry-002/`。
 
 ### 后续会话记录模板
 
