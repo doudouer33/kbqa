@@ -1,20 +1,20 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-08（P2 预检，停在 NAS 目录配额确认）
+最后更新：2026-12-08（P2 7B 阶段通过，等待 14B 切换窗口）
 
 ## 1. 当前状态
 
-- 当前阶段：用户已启动 P2 provisional Smoke Test，指定 14B 使用 GPU 3。预检暂停等待 A800 NAS 目录至少 35 GiB 可用配额的证据。7B 停机及切换窗口另待用户确认。
+- 当前阶段：用户已启动 P2 provisional Smoke Test，指定 14B 使用 GPU 3。用户确认本轮可直接尝试向 A800 NAS 迁移已有 14B 权重，以传输和校验结果确认实际可用性。7B 停机及切换窗口另待用户确认。
 - 科学依据：TokenES-R_v2_正式实验方案.md，2026-12-05 版，2026-12-07 已同步工程与实验边界。
 - 当前目标：验证固定 top-8 段落顺序变化对 Qwen2.5-14B/7B 在 HotpotQA 训练题上的正确性影响。
-- 实验状态：P2 主观测 0/40、同输入诊断 0/2、检索 0/5。现有 7B 端点复查通过。P2 验收与正式 G0 均不可判定。
+- 实验状态：P2 主观测 20/40、同输入诊断 1/2、检索 5/5。7B 阶段通过，14B 等待停机窗口。P2 整体验收与正式 G0 均未完成。
 - 已完成：独立的 G0 预试 CLI、数据与排列、薄适配器、增量 journal、评分及统计。P1 的 HTTP 测试仅连接本机临时模拟服务，使用合成题和合成响应。
 
 | 项目 | 状态 |
 | --- | --- |
 | P0：环境及旧代码摸底 | DONE |
 | P1：G0 最小闭环实现 | DONE |
-| P2：Smoke test | PRECHECK_BLOCKED / NAS_DIRECTORY_QUOTA_UNVERIFIED |
+| P2：Smoke test | 7B_PASS / WAITING_GPU_3_SWITCH_APPROVAL |
 | P3：G0 正式运行 | NOT_STARTED |
 | G0 / G0′ / G1 | NOT_RUN |
 | G2-A / G2-B / G2-C | NOT_RUN |
@@ -67,7 +67,7 @@
 
 ## 4. 阻塞与交接
 
-- **真实 Smoke Test 前提。** 从火山引擎 FileNAS 控制台或 `DescribeDirQuotas` 的只读结果核实文件系统内 `/luoyichen/llm_model` 及适用上级路径至少还有 35 GiB 可用，或核实这些路径无限制且文件系统余量充足。配额通过后重新确认旧 ES 离线、目标目录和端口就绪，再按操作清单启动隔离副本。GPU 3 切换前完成 7B 主观测和诊断，并确认停机窗口。切换后复查 GPU 3 至少 55,000 MiB 空闲。[P2_RUNBOOK.md](P2_RUNBOOK.md) · [FileNAS 目录配额说明](https://docs.volcengine.com/docs/ElasticFileStorage/Managingdirectoryquotas?lang=zh)
+- **P2 续跑。** 隔离 ES、NAS 14B 权重和 7B 阶段已验收。等待确认 GPU 3 停机窗口。切换前复查旧 7B 身份、活跃请求及其他 GPU 占用，停机后复查 GPU 3 至少 55,000 MiB 空闲。部署并核对 14B 后，从仓库根执行 `bash tokenes_r/cache/p2-smoke-001-preflight/observe.command.sh --resume --only-reader 14b`，同目录复用五题检索和排列。[P2_RUNBOOK.md](P2_RUNBOOK.md)
 - **P2 建议。** 在同一目录先用 `--only-reader 7b`，获准切换并核实 14B 后用 `--resume --only-reader 14b`。预期 5 次有效检索、20 种题目与顺序组合、每 Reader 20 条有效观测。核对共享上下文、唯一键、末行、引擎 usage、耗时及恢复去重。每个 Reader 在线时各复测一条原序输入，诊断单列。之后冻结 Prompt、解码和格式失败口径。正式 G0 另需正式索引、生成方式及 10% 门槛确认。
 - **可直接复查的命令。** 以下从本机仓库根执行。完整测试和 P2 启动命令见 README。
 
@@ -130,9 +130,23 @@ export G0_14B_RELEASE=qwen25-14b-p2-sha256:8db24b1e790d1fbce245500480bce7515ad65
 | Reader | 完整题数 | 有效观测数 | 原序 Acc | 扰动 Acc | 翻转题数 / 翻转率 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
 | Qwen2.5-14B-Instruct | 0/5 | 0/20 | — | — | — | NOT_RUN |
-| Qwen2.5-7B-Instruct | 0/5 | 0/20 | — | — | — | NOT_RUN |
+| Qwen2.5-7B-Instruct | 5/5 | 20/20 | 2/5（40.0%） | 8/15（53.3%） | 1/5（20.0%） | STAGE_PASS |
 
-P2 结论为预检阻塞，检索 0/5、主生成 0/40、同输入诊断 0/2。两端均无实测吞吐量、延迟或生成失败率，指标和完整题翻转率无可用分母。旧 ES 和 7B 未被停止或重启，未启动隔离 ES、未向 NAS 写入 checkpoint、未切换 GPU、未启动后续实验。
+7B 主观测 20 条均为 `ok`，`finish_reason=stop`，生成失败、格式错误、截断和 token 不一致均为 0。20 次实际输入共 16,972 token（每条 736–996，均值 848.6），逐条等于引擎 `prompt_tokens`。输出共 1,376 token（每条 5–242，均值 68.8）。引擎未报告逐请求缓存 token。
+
+| 7B 分组 | 有效分母 | Acc | EM | F1 |
+| --- | ---: | ---: | ---: | ---: |
+| 原始 BM25 | 5 | 0.4000 | 0.4000 | 0.5333 |
+| 其余排列 | 15 | 0.5333 | 0.5333 | 0.6667 |
+| 全部 | 20 | 0.5000 | 0.5000 | 0.6333 |
+
+7B 主命令 wall time 35.02 秒，客户端请求活跃时间 23.549 秒，实测 0.849 请求/秒、58.43 输出 token/秒。逐请求延迟均值 1.177 秒、中位数 0.963 秒、P95 2.233 秒、范围 0.392–3.254 秒。五题检索客户端均值 0.166 秒。按本次 7B 活跃请求速率计算，800 次生成约 15.7 分钟，仅用于估算该服务的请求时间。14B 尚无吞吐量、延迟或失败率实测。
+
+运行目录 `tokenes_r/cache/g0/p2-smoke-001/`，代码提交 `529bed7f7304e1a38a02dc12b624a586f8429b0f`，配置指纹 `0d3940bedf2fe0280ef25faff0c727ea0b60fe353414c5c8d094de4ab348cf6c`。文件保存固定数据清单、top-8、排列、完整 messages、提交 token ID、原始答案、逐题结果与 SQLite 尝试历史。独立复核见审计目录 `7b-independent-audit.json`，使用原始 train 的 gold 复算 20 条 Acc/EM/F1，并验证每题原序加三种互异排列和完整题分母。
+
+`bash tokenes_r/cache/p2-smoke-001-preflight/observe.command.sh --resume --only-reader 7b` 退出 0，wall time 10.29 秒，前后 SQLite 尝试行哈希一致，维持 5 条检索与 20 条生成。ES 主分片查询计数从基线 1 升至 6，恢复与诊断后仍为 6。`python3 tokenes_r/cache/p2-smoke-001-preflight/diagnose-one.py tokenes_r/cache/g0/p2-smoke-001 7b` 退出 0，固定首题 `5ae4ddfc55429960a22e0202` 的原序诊断耗时 2.151 秒，输入/输出 799/156 token，响应文本、抽取答案、评分、token 数和完成原因与主观测相同。请求和原始响应分别保存在运行目录 `diagnostics/7b-request.json` 和 `diagnostics/7b-response.json`，主 SQLite 哈希未变。
+
+P2 现为检索 5/5、主生成 20/40、同输入诊断 1/2。跨 Reader 一致性和整体 P2 结论待 14B。隔离 ES 和原 7B 仍在线，GPU 3 尚未切换，200 题 G0、G1 和 G2 均未启动。
 
 正式 G0 配置暂不冻结。候选继续沿用 `g0-en-v1-candidate`、`temperature=0`、`top_p=1`、`max_tokens=256`、并发 1 和完整题翻转率口径。待 P2 实测后再定输出上限与并发。正式 G0 使用 Wikipedia `20231101.en` 与 Pyserini BM25，另行确认 200 题清单及 14B 翻转率初定 10% 门槛。
 
@@ -204,6 +218,19 @@ P2 结论为预检阻塞，检索 0/5、主生成 0/40、同输入诊断 0/2。�
 
 - 按六份项目文档执行第 5 节预检。`git ls-remote`、本机 ES 资源、A800 SSH、7B 端点、14B 源文件逐文件 SHA-256 检查均完成。用户授权的 A800 `sudo` 可用，目录配额查询仍无结果。
 - 下一步取得目标目录和适用上级路径的 FileNAS 只读配额及使用量证据。通过后执行 [P2_RUNBOOK.md](P2_RUNBOOK.md) 第 1 节，先核实隔离 ES 的 UUID 和文档数，再继续后续阶段。
+
+### 2026-12-08 — 用户确认继续 P2 资源步骤
+
+- 用户确认直接尝试迁移本机已有 14B checkpoint，迁移失败时按实际错误排查 NAS 空间。本次只调整 NAS 执行前提，记录保留 35 GiB 目录配额未独立核实的事实。未获得 7B 停机及 GPU 3 切换窗口。
+- 启动前以 `git ls-remote` 对照 GitHub `main` 的 `529bed7f7304e1a38a02dc12b624a586f8429b0f`，本机可用空间 108,621,000,704 字节，复查旧 ES 锁无使用者、相关端口空闲、隔离目标不存在。开始按 [P2_RUNBOOK.md](P2_RUNBOOK.md) 第 1 节建立隔离 ES。
+- 隔离复制与启动命令保存于 `tokenes_r/cache/p2-smoke-001-preflight/es-copy-and-start.command.sh`，对应日志 `es-copy-and-start.log`。限速 32 MiB/s，rsync 共传 16,992,010,127 字节，复制和启动命令耗时 559.60 秒，退出 0。旧节点数据文件指纹和锁复查通过。
+- `bash tokenes_r/cache/p2-smoke-001-preflight/es-acceptance.command.sh` 退出 0。运行目录 `tokenes_r/cache/p2-es-001/`，ES 7.10.2、JVM heap 2 GiB、可用处理器 2、PID 3748680。集群 `tokenes-r-p2-001`，集群 UUID `ga3niZU2SQqfRMGx0sztrw`，`hotpotqa` UUID `-haaVa3LTPuOLKELkUdPgQ`，健康 yellow，文档数 5,233,329，HTTP 19220 和 transport 19320 仅监听 `127.0.0.1`。旧 9200/9300 无监听。独立保存各 HTTP 核验结果和检索计数基线。旧数据目录未启动。
+- 本机 `python -m tokenes_r.g0 sample --train-file raw_data/hotpotqa/hotpot_train_v1.1.json --sample-size 5` 再次确认固定 qid 和源哈希，输出 `fixed-sample.json`。现有 7B 的合成消息 `/tokenize` 与本机逐个匹配 31 个 ID，证据 `7b-live-tokenizer-and-service.json`。以上操作均未发送生成请求。
+- `bash tokenes_r/cache/p2-smoke-001-preflight/migrate-14b.command.sh` 以 50 MiB/s 上限启动，实际约 0.6 MiB/s，119.63 秒后只对本轮 rsync 发送进程发 SIGINT，退出 20。日志为 `nas-transfer.log`。从 A800 查询 Qwen 官方 ModelScope 文件元数据，18 个文件的 SHA-256 全部与本机清单一致。分片固定提交的 4 MiB Range 试读返回 HTTP 206，实测约 10.1 MiB/s。按用户允许的直接下载方式，在 A800 从固定文件提交下载到原 NAS 暂存目录，限速 50 MiB/s，按本机 SHA-256 验证并发布。证据为 `modelscope-public-file-manifest.json` 和 `modelscope-range-test.log`。[官方模型文件](https://modelscope.cn/models/Qwen/Qwen2.5-14B-Instruct/files)
+- `bash tokenes_r/cache/p2-smoke-001-preflight/modelscope-transfer.command.sh` 首次在 A800 Python 3.10 遇到 `hashlib.file_digest` 不可用，退出 1，未发布。改用分块 SHA-256 后复用 76,021,760 字节断点，分片提交固定为 `e86bd182eee93ec574df17f77bb9c385b72410fe`，其余文件用清单中对应提交。重试实测 1,276.54 秒，退出 0。SSH 输出曾间歇延迟，远端暂存文件监测确认下载持续。按本机清单匹配 18/18 文件，共 29,551,687,354 字节，校验后原子发布到 `/nas/luoyichen/llm_model/Qwen2.5-14B-Instruct`。证据为 `modelscope-transfer.log`、`modelscope-transfer.retry.log`、`nas-progress-polls.log` 和 `nas-acceptance.log`。
+- NAS 验收后确认现有 7B 的运行、排队和 swap 请求均为 0。执行 `bash tokenes_r/cache/p2-smoke-001-preflight/observe.command.sh --only-reader 7b`，输出 `tokenes_r/cache/g0/p2-smoke-001/`，候选 Prompt `g0-en-v1-candidate`、并发 1、温度 0、`top_p=1`、`max_tokens=256`、超时 90 秒。7B 阶段命令日志为 `7b-main.log`。
+- 7B 主命令、`python3 .../verify_observations.py --stage 7b .../p2-smoke-001`、同配置恢复与单独诊断均退出 0。实际成绩、完整题分母、延迟与吞吐见第 5 节。恢复和诊断前后的 SQLite 快照、ES 查询统计及阶段汇总均已保存。等待用户明确批准 7B 停机和 GPU 3 切换窗口。
+- 完成 7B 验收后，A800 只读复查退出 0。GPU 3 UUID 和现有 7B 的 PID 2024036、tmux 会话、8002 端口均与执行前相同，卡上仍余 1,936 MiB，8003 空闲。核对日志为 `a800-before-switch-readonly.log`。现有 7B 继续在线。
 
 ### 后续会话记录模板
 
