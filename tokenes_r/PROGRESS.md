@@ -1,20 +1,20 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-08（按 GPU 3 单卡分阶段准备 P2）
+最后更新：2026-12-08（P2 预检，停在 NAS 目录配额确认）
 
 ## 1. 当前状态
 
-- 当前阶段：G0 / P2 已获准，用户指定 14B 使用 GPU 3。ES 副本和服务、14B 迁移及现有 7B 的切换窗口仍待专项确认。
+- 当前阶段：用户已启动 P2 provisional Smoke Test，指定 14B 使用 GPU 3。预检暂停等待 A800 NAS 目录至少 35 GiB 可用配额的证据。7B 停机及切换窗口另待用户确认。
 - 科学依据：TokenES-R_v2_正式实验方案.md，2026-12-05 版，2026-12-07 已同步工程与实验边界。
 - 当前目标：验证固定 top-8 段落顺序变化对 Qwen2.5-14B/7B 在 HotpotQA 训练题上的正确性影响。
-- 实验状态：P2 实际生成 0/40，重复诊断 0/2。现有 7B 端点复查通过，旧 ES 和 A800 14B 待就绪。实际 G0 未运行，gate 不可判定。
+- 实验状态：P2 主观测 0/40、同输入诊断 0/2、检索 0/5。现有 7B 端点复查通过。P2 验收与正式 G0 均不可判定。
 - 已完成：独立的 G0 预试 CLI、数据与排列、薄适配器、增量 journal、评分及统计。P1 的 HTTP 测试仅连接本机临时模拟服务，使用合成题和合成响应。
 
 | 项目 | 状态 |
 | --- | --- |
 | P0：环境及旧代码摸底 | DONE |
 | P1：G0 最小闭环实现 | DONE |
-| P2：Smoke test | PRECHECK_DONE / WAITING_RESOURCE_APPROVAL |
+| P2：Smoke test | PRECHECK_BLOCKED / NAS_DIRECTORY_QUOTA_UNVERIFIED |
 | P3：G0 正式运行 | NOT_STARTED |
 | G0 / G0′ / G1 | NOT_RUN |
 | G2-A / G2-B / G2-C | NOT_RUN |
@@ -67,7 +67,7 @@
 
 ## 4. 阻塞与交接
 
-- **真实 Smoke Test 前提。** 等待确认旧 ES 离线复制窗口和私有实例、14B 迁移许可，以及 GPU 3 的现有 7B 停机窗口。用户预计 NAS 空间充足，挂载容量已核对，目录配额仍无实测。GPU 3 当前由 7B 使用，切换前先完成其主观测及诊断。切换后复查 GPU 3 至少 55,000 MiB 空闲。命令见 [P2_RUNBOOK.md](P2_RUNBOOK.md)。
+- **真实 Smoke Test 前提。** 从火山引擎 FileNAS 控制台或 `DescribeDirQuotas` 的只读结果核实文件系统内 `/luoyichen/llm_model` 及适用上级路径至少还有 35 GiB 可用，或核实这些路径无限制且文件系统余量充足。配额通过后重新确认旧 ES 离线、目标目录和端口就绪，再按操作清单启动隔离副本。GPU 3 切换前完成 7B 主观测和诊断，并确认停机窗口。切换后复查 GPU 3 至少 55,000 MiB 空闲。[P2_RUNBOOK.md](P2_RUNBOOK.md) · [FileNAS 目录配额说明](https://docs.volcengine.com/docs/ElasticFileStorage/Managingdirectoryquotas?lang=zh)
 - **P2 建议。** 在同一目录先用 `--only-reader 7b`，获准切换并核实 14B 后用 `--resume --only-reader 14b`。预期 5 次有效检索、20 种题目与顺序组合、每 Reader 20 条有效观测。核对共享上下文、唯一键、末行、引擎 usage、耗时及恢复去重。每个 Reader 在线时各复测一条原序输入，诊断单列。之后冻结 Prompt、解码和格式失败口径。正式 G0 另需正式索引、生成方式及 10% 门槛确认。
 - **可直接复查的命令。** 以下从本机仓库根执行。完整测试和 P2 启动命令见 README。
 
@@ -96,14 +96,45 @@ P2 样本按 qid 排序后用 seed 42 采 5 条。实际清单位于 `/tmp/token
 - NAS `df` 仍显示约 10 PiB available，A800 目标 checkpoint、暂存目录和 14B 运行目录尚不存在。已记录旧 7B 原运行参数、专用 14B tmux 启动命令和同卡恢复流程。
 - 本机旧 ES 端口仍未监听，也未见旧节点进程或数据锁使用者。尚未启动服务、迁移权重、切换 GPU 3 或发送生成请求。
 
-## 5. 实验记录（当前无结果）
+## 5. P2 预检与实验记录
+
+### 2026-12-08 — 实际 preflight
+
+`git rev-parse HEAD origin/main` 与 `git ls-remote --exit-code origin refs/heads/main` 均退出 0，三者一致为 `0b56d7730078ae50fe61308347dbb857c405c50d`。启动时 `tokenes_r/` 无工作区改动，其他实验已有改动。审计目录为 `tokenes_r/cache/p2-smoke-001-preflight/`，保存只读命令、输出、完整哈希清单、两个 release JSON、`reader-releases.env` 和预检状态。主运行目录 `tokenes_r/cache/g0/p2-smoke-001/` 尚未创建。
+
+| 检查 | 实测 |
+| --- | --- |
+| 本机 ES 空间与隔离 | `df -B1` 可用 108,623,347,712 字节（约 101.2 GiB），超过 20 GiB。原节点目录 16,993,234,944 字节，预期 HotpotQA 索引目录 UUID `-haaVa3LTPuOLKELkUdPgQ` 存在。`ps` 未发现 Elasticsearch Java 进程，`lslocks` 未发现相关锁，原 `node.lock` 的 `fuser` 退出 1。旧 9200/9300、候选 19220/19320 均无监听，目标 `tokenes_r/cache/p2-es-001` 不存在。隔离实例的实际 ES UUID、健康和文档数待创建后验收，预期 5,233,329 篇。 |
+| A800 NAS | `/nas` 为火山引擎 NFSv4.1，根目录、用户目录、模型目录返回相同全局 `statfs`，全局可用 11,175,864,905,498,624 字节。以用户授权的 `sudo` 验证 UID 0 后，只读 `quotactl(Q_GETQUOTA, uid=1000)` 对挂载路径返回 `Block device required`，对 NFS 挂载源返回 `No such file or directory`。未找到 `quota` 或可用的火山引擎本机管理配置，ECS 和 VCI 的 IAM 角色列表查询均超时。NAS 客户端尚未取得目录配额，不能确认 35 GiB 条件。14B 的远端暂存、最终模型和运行目录均不存在。 |
+| GPU 3 与现有 7B | GPU UUID `GPU-054875b6-b967-b153-269d-0f3ea92a6b65`，PCI `00000000:C7:00.0`，总 81,251 MiB，空闲 1,936 MiB。`qwen25-8002:0.0` pane PID `2024036` 同时为远端 `0.0.0.0:8002` 监听进程，CUDA 子进程 `2024126` 持有 NVIDIA 设备。本机旧 SSH PID `3516843` 监听 18000。`GET /health`、`/version`、`/v1/models` 均 HTTP 200，模型 `Qwen2.5-7B-Instruct`，vLLM 0.6.1.post1，32768 上下文。远端 8003 和本机 18001 空闲。 |
+| 7B 原样恢复依据 | 活动 pane 的 `/proc` 参数、`/nas/luoyichen/qwen25-8002.log` 和 `/metrics` 相符。BF16、TP=1、32768 上下文、显存配置 0.90、swap 4 GiB、最多 256 序列、前缀缓存关闭、默认图模式，请求日志开启。脚本 `/nas/luoyichen/vllm-deploy/start-qwen25-7b.sh` 配置的是约 0.4033 显存利用率及关闭请求日志。恢复使用下方与活动进程一致的参数。两地 `config.json`、权重分片索引和两个 tokenizer 文件 SHA-256 一致。 |
+| 本机 14B checkpoint | `/media/hnu/LLM/Qwen2.5-14B-Instruct` 的分片索引覆盖 8 个 BF16 分片，共 29,540,134,000 字节，索引 `total_size` 所计张量 29,540,067,328 字节。18 个文件均用 `find ... -print0 \| LC_ALL=C sort -z \| xargs -0 -r nice -n 10 ionice -c3 sha256sum` 逐文件校验，退出 0。完整 `qwen25-14b-local.sha256` 清单的 SHA-256 为 `8359652d24cac4a85fc5a0aa9048c6bc1010b470c74e4e19fb35afa0e58358b7`。远端逐文件校验和 14B 实际 engine/tokenizer 核对均待执行。 |
+
+7B 原样恢复命令从 A800 执行。运行前沿用 runbook 对 GPU、端口和会话的占用检查，恢复后核对 A800 8002 与本机 18000 的健康、版本、模型和缓存设置。
+
+```bash
+p2_log="$(mktemp /nas/luoyichen/vllm-deploy/qwen25-8002-p2-restore.XXXXXX.log)"
+tmux new-session -d -s qwen25-8002 -c /home/luoyichen \
+  "exec env CUDA_VISIBLE_DEVICES=3 /nas/luoyichen/miniconda3/envs/vllm061/bin/python -m vllm.entrypoints.openai.api_server --model /nas/luoyichen/llm_model/Qwen2.5-7B-Instruct --served-model-name Qwen2.5-7B-Instruct --host 0.0.0.0 --port 8002 >> '$p2_log' 2>&1"
+```
+
+此轮两个阶段共用下列 release 字符串。7B 的身份摘要覆盖已比对的模型文件和活动部署配置。14B 的身份摘要覆盖本机完整 checkpoint 清单和 runbook 指定的目标部署配置，实际一致性须在迁移、部署后复查。
+
+```sh
+export G0_7B_RELEASE=qwen25-7b-p2-sha256:1acc0527705e0d5a8588581d85bf92ed427ec4de7f21566ee153ff34d38301a4
+export G0_14B_RELEASE=qwen25-14b-p2-sha256:8db24b1e790d1fbce245500480bce7515ad65ceb57b64c439bc33d6ad0be9bc3
+```
+
+### 实际生成与验收
 
 | Reader | 完整题数 | 有效观测数 | 原序 Acc | 扰动 Acc | 翻转题数 / 翻转率 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Qwen2.5-14B-Instruct | — | — | — | — | — | NOT_RUN |
-| Qwen2.5-7B-Instruct | — | — | — | — | — | NOT_RUN |
+| Qwen2.5-14B-Instruct | 0/5 | 0/20 | — | — | — | NOT_RUN |
+| Qwen2.5-7B-Instruct | 0/5 | 0/20 | — | — | — | NOT_RUN |
 
-G0 结论：未执行，不可判定。历史 7B 实验的相邻 k 翻转数据仅为动机证据，不能当作本轮固定内容顺序扰动结果。
+P2 结论为预检阻塞，检索 0/5、主生成 0/40、同输入诊断 0/2。两端均无实测吞吐量、延迟或生成失败率，指标和完整题翻转率无可用分母。旧 ES 和 7B 未被停止或重启，未启动隔离 ES、未向 NAS 写入 checkpoint、未切换 GPU、未启动后续实验。
+
+正式 G0 配置暂不冻结。候选继续沿用 `g0-en-v1-candidate`、`temperature=0`、`top_p=1`、`max_tokens=256`、并发 1 和完整题翻转率口径。待 P2 实测后再定输出上限与并发。正式 G0 使用 Wikipedia `20231101.en` 与 Pyserini BM25，另行确认 200 题清单及 14B 翻转率初定 10% 门槛。
 
 ## 6. 会话日志（追加，保留历史）
 
@@ -168,6 +199,11 @@ G0 结论：未执行，不可判定。历史 7B 实验的相邻 k 翻转数据�
 - 增加 `--only-reader`。两次执行共用一个配置指纹和检索缓存，第一段汇总保留 14B 待补观测，第二段补齐。CPU 模拟 CLI 测试验证同一题只检索一次、两端发送相同排列、分阶段均只请求选定 Reader。
 - 从仓库根执行 `CUDA_VISIBLE_DEVICES='' PYTHONPATH=/tmp/tokenes-r-p1-deps.s6ohAo /media/data/conda/dengxin/vllm/bin/python -m unittest discover -s tokenes_r/tests -v`，11 项通过，退出 0。操作清单与 README 的 shell 片段通过 `bash -n`，`git diff --check` 退出 0。
 - 实际 Smoke 仍为 0/40，重复诊断 0/2。下一步待确认 ES、迁移及 7B 切换窗口，随后执行 `g0_smoke --only-reader 7b` 和 `g0_smoke --resume --only-reader 14b`。
+
+### 2026-12-08 — 执行 P2 只读预检
+
+- 按六份项目文档执行第 5 节预检。`git ls-remote`、本机 ES 资源、A800 SSH、7B 端点、14B 源文件逐文件 SHA-256 检查均完成。用户授权的 A800 `sudo` 可用，目录配额查询仍无结果。
+- 下一步取得目标目录和适用上级路径的 FileNAS 只读配额及使用量证据。通过后执行 [P2_RUNBOOK.md](P2_RUNBOOK.md) 第 1 节，先核实隔离 ES 的 UUID 和文档数，再继续后续阶段。
 
 ### 后续会话记录模板
 

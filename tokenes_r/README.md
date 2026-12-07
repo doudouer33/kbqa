@@ -53,7 +53,9 @@ export CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1
 
 ### P2 provisional Smoke Test 入口
 
-在本机 CPU 环境执行。ES、NAS 和 A800 GPU 3 的 Reader 切换步骤见 [P2 操作清单](P2_RUNBOOK.md)。第一阶段前填写 `G0_ES_URL`、`G0_ES_INDEX_UUID`、`G0_14B_URL` 和两端的 release；第二阶段前核实 14B 与记录的 checkpoint 和引擎配置一致。7B 默认使用已有本机转发。若服务公布的模型 ID 不同，传对应的 `--model-7b` 或 `--model-14b`。
+在本机 CPU 环境执行。启动前检查 NAS 控制台或只读配额接口，确认 A800 模型目录及适用上级路径至少还有 35 GiB 可用。ES、NAS 和 A800 GPU 3 的 Reader 切换步骤见 [P2 操作清单](P2_RUNBOOK.md)。
+
+第一阶段前填写 `G0_ES_URL`、`G0_ES_INDEX_UUID`、`G0_14B_URL` 和两端的 release。本轮记录在 `tokenes_r/cache/p2-smoke-001-preflight/reader-releases.env`，经实测部署身份复核后在两阶段沿用。切换需等 7B 主观测、诊断和恢复去重核对完成，并确认 7B 停机窗口。第二阶段前核实 14B 的权重清单、引擎配置和 tokenizer token IDs。7B 默认使用已有本机转发。若服务公布的模型 ID 不同，传对应的 `--model-7b` 或 `--model-14b`。
 
 ```sh
 g0_smoke() {
@@ -106,4 +108,4 @@ E1 保留八类标签策略，包括同观测 DARS 式。E2 比较固定 k/上�
 
 ## 当前状态
 
-P0 盘点、P1 实现与 CPU 验证、P2 服务和资源复查已完成。P2 的 ES 与 14B 资源操作待确认。P2 实际生成、provisional G0 和正式 G0 尚未运行。最新环境与交接见 PROGRESS.md。
+P0 盘点与 P1 CPU 验证已完成。P2 停在 A800 NAS 目录配额预检，实际主观测 0/40，诊断 0/2。最新环境、审计位置和恢复配置见 [PROGRESS.md](PROGRESS.md)。
