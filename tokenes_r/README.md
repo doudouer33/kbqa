@@ -108,4 +108,4 @@ E1 保留八类标签策略，包括同观测 DARS 式。E2 比较固定 k/上�
 
 ## 当前状态
 
-P0 盘点与 P1 CPU 验证已完成。P2 的隔离 ES、NAS 权重迁移和 7B 阶段已验收，14B 等待 GPU 3 切换窗口。最新结果、审计位置和恢复配置见 [PROGRESS.md](PROGRESS.md)。
+P0 盘点与 P1 CPU 验证已完成。P2 的隔离 ES、NAS 权重和 7B 阶段已验收。14B 在前缀缓存的 Triton CUDA 路径崩溃，P2 获得 21/40 条有效主观测，整体未通过。共享 7B 已恢复。下轮先验证兼容的 14B 部署，再冻结 release 和运行目录。最新结果、审计位置和恢复配置见 [PROGRESS.md](PROGRESS.md)。

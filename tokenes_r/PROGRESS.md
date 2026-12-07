@@ -1,20 +1,20 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-08（P2 7B 阶段通过，等待 14B 切换窗口）
+最后更新：2026-12-08（P2 14B 引擎故障，原 7B 已恢复）
 
 ## 1. 当前状态
 
-- 当前阶段：用户已启动 P2 provisional Smoke Test，指定 14B 使用 GPU 3。用户确认本轮可直接尝试向 A800 NAS 迁移已有 14B 权重，以传输和校验结果确认实际可用性。7B 停机及切换窗口另待用户确认。
+- 当前阶段：按用户授权执行 P2 provisional Smoke Test。隔离 ES、NAS 权重和 7B 阶段已验收。GPU 3 的 14B 实测遇到引擎故障，原共享 7B 已按原参数恢复。
 - 科学依据：TokenES-R_v2_正式实验方案.md，2026-12-05 版，2026-12-07 已同步工程与实验边界。
 - 当前目标：验证固定 top-8 段落顺序变化对 Qwen2.5-14B/7B 在 HotpotQA 训练题上的正确性影响。
-- 实验状态：P2 主观测 20/40、同输入诊断 1/2、检索 5/5。7B 阶段通过，14B 等待停机窗口。P2 整体验收与正式 G0 均未完成。
+- 实验状态：P2 有效主观测 21/40、同输入诊断 1/2、检索 5/5。7B 阶段通过，14B 引擎故障导致 P2 未通过。正式 G0 尚未运行。
 - 已完成：独立的 G0 预试 CLI、数据与排列、薄适配器、增量 journal、评分及统计。P1 的 HTTP 测试仅连接本机临时模拟服务，使用合成题和合成响应。
 
 | 项目 | 状态 |
 | --- | --- |
 | P0：环境及旧代码摸底 | DONE |
 | P1：G0 最小闭环实现 | DONE |
-| P2：Smoke test | 7B_PASS / WAITING_GPU_3_SWITCH_APPROVAL |
+| P2：Smoke test | NOT_PASSED / 14B_ENGINE_FAILURE / 7B_RESTORED |
 | P3：G0 正式运行 | NOT_STARTED |
 | G0 / G0′ / G1 | NOT_RUN |
 | G2-A / G2-B / G2-C | NOT_RUN |
@@ -67,7 +67,7 @@
 
 ## 4. 阻塞与交接
 
-- **P2 续跑。** 隔离 ES、NAS 14B 权重和 7B 阶段已验收。等待确认 GPU 3 停机窗口。切换前复查旧 7B 身份、活跃请求及其他 GPU 占用，停机后复查 GPU 3 至少 55,000 MiB 空闲。部署并核对 14B 后，从仓库根执行 `bash tokenes_r/cache/p2-smoke-001-preflight/observe.command.sh --resume --only-reader 14b`，同目录复用五题检索和排列。[P2_RUNBOOK.md](P2_RUNBOOK.md)
+- **P2 续跑。** 隔离 ES、NAS 权重和原 7B 均可用。下一轮先在获授权的窗口确认可用的 14B 推理配置，并预留或隔离 A800 临时盘的故障转储空间。现有运行目录保留故障审计。完全相同的配置才使用原目录 `--resume`，修改 14B 部署配置后冻结新的 release 并使用新运行目录。[P2_RUNBOOK.md](P2_RUNBOOK.md)
 - **P2 建议。** 在同一目录先用 `--only-reader 7b`，获准切换并核实 14B 后用 `--resume --only-reader 14b`。预期 5 次有效检索、20 种题目与顺序组合、每 Reader 20 条有效观测。核对共享上下文、唯一键、末行、引擎 usage、耗时及恢复去重。每个 Reader 在线时各复测一条原序输入，诊断单列。之后冻结 Prompt、解码和格式失败口径。正式 G0 另需正式索引、生成方式及 10% 门槛确认。
 - **可直接复查的命令。** 以下从本机仓库根执行。完整测试和 P2 启动命令见 README。
 
@@ -129,7 +129,7 @@ export G0_14B_RELEASE=qwen25-14b-p2-sha256:8db24b1e790d1fbce245500480bce7515ad65
 
 | Reader | 完整题数 | 有效观测数 | 原序 Acc | 扰动 Acc | 翻转题数 / 翻转率 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Qwen2.5-14B-Instruct | 0/5 | 0/20 | — | — | — | NOT_RUN |
+| Qwen2.5-14B-Instruct | 0/5 | 1/20 | 1/1 | — | —（分母 0） | ENGINE_FAILURE |
 | Qwen2.5-7B-Instruct | 5/5 | 20/20 | 2/5（40.0%） | 8/15（53.3%） | 1/5（20.0%） | STAGE_PASS |
 
 7B 主观测 20 条均为 `ok`，`finish_reason=stop`，生成失败、格式错误、截断和 token 不一致均为 0。20 次实际输入共 16,972 token（每条 736–996，均值 848.6），逐条等于引擎 `prompt_tokens`。输出共 1,376 token（每条 5–242，均值 68.8）。引擎未报告逐请求缓存 token。
@@ -140,15 +140,26 @@ export G0_14B_RELEASE=qwen25-14b-p2-sha256:8db24b1e790d1fbce245500480bce7515ad65
 | 其余排列 | 15 | 0.5333 | 0.5333 | 0.6667 |
 | 全部 | 20 | 0.5000 | 0.5000 | 0.6333 |
 
-7B 主命令 wall time 35.02 秒，客户端请求活跃时间 23.549 秒，实测 0.849 请求/秒、58.43 输出 token/秒。逐请求延迟均值 1.177 秒、中位数 0.963 秒、P95 2.233 秒、范围 0.392–3.254 秒。五题检索客户端均值 0.166 秒。按本次 7B 活跃请求速率计算，800 次生成约 15.7 分钟，仅用于估算该服务的请求时间。14B 尚无吞吐量、延迟或失败率实测。
+7B 主命令 wall time 35.02 秒，客户端请求活跃时间 23.549 秒，实测 0.849 请求/秒、58.43 输出 token/秒。逐请求延迟均值 1.177 秒、中位数 0.963 秒、P95 2.233 秒、范围 0.392–3.254 秒。五题检索客户端均值 0.166 秒。按本次 7B 活跃请求速率计算，800 次生成约 15.7 分钟，仅用于估算该服务的请求时间。
 
 运行目录 `tokenes_r/cache/g0/p2-smoke-001/`，代码提交 `529bed7f7304e1a38a02dc12b624a586f8429b0f`，配置指纹 `0d3940bedf2fe0280ef25faff0c727ea0b60fe353414c5c8d094de4ab348cf6c`。文件保存固定数据清单、top-8、排列、完整 messages、提交 token ID、原始答案、逐题结果与 SQLite 尝试历史。独立复核见审计目录 `7b-independent-audit.json`，使用原始 train 的 gold 复算 20 条 Acc/EM/F1，并验证每题原序加三种互异排列和完整题分母。
 
 `bash tokenes_r/cache/p2-smoke-001-preflight/observe.command.sh --resume --only-reader 7b` 退出 0，wall time 10.29 秒，前后 SQLite 尝试行哈希一致，维持 5 条检索与 20 条生成。ES 主分片查询计数从基线 1 升至 6，恢复与诊断后仍为 6。`python3 tokenes_r/cache/p2-smoke-001-preflight/diagnose-one.py tokenes_r/cache/g0/p2-smoke-001 7b` 退出 0，固定首题 `5ae4ddfc55429960a22e0202` 的原序诊断耗时 2.151 秒，输入/输出 799/156 token，响应文本、抽取答案、评分、token 数和完成原因与主观测相同。请求和原始响应分别保存在运行目录 `diagnostics/7b-request.json` 和 `diagnostics/7b-response.json`，主 SQLite 哈希未变。
 
-P2 现为检索 5/5、主生成 20/40、同输入诊断 1/2。跨 Reader 一致性和整体 P2 结论待 14B。隔离 ES 和原 7B 仍在线，GPU 3 尚未切换，200 题 G0、G1 和 G2 均未启动。
+### 14B 实际运行与故障
 
-正式 G0 配置暂不冻结。候选继续沿用 `g0-en-v1-candidate`、`temperature=0`、`top_p=1`、`max_tokens=256`、并发 1 和完整题翻转率口径。待 P2 实测后再定输出上限与并发。正式 G0 使用 Wikipedia `20231101.en` 与 Pyserini BM25，另行确认 200 题清单及 14B 翻转率初定 10% 门槛。
+- 用户授权暂停共享 7B 后，核对同一 GPU UUID、无运行或排队请求、旧 pane PID `2024036` 和 8002 监听。A800 在 `2026-12-08 02:26:28 JST` 停止旧进程，GPU 3 清空后按 runbook 启动 14B。14B PID `2772201`，vLLM `0.6.1.post1+cu118`、Torch `2.4.0+cu118`、XFormers `0.0.27.post2+cu118`、Triton `3.0.0`。BF16、TP=1、上下文 32768、批 token 上限 32768、最多 4 序列、显存配置 0.60、swap 0、eager 及前缀缓存开启，能与预先固定的 release 逐项匹配。就绪时 GPU 3 实测 45,578 MiB 已用、35,673 MiB 空闲。远端 8003 和本机专用 18001 均只监听 loopback。`GET /health`、`GET /version`、`GET /v1/models`、引擎指标和合成消息的 31 个 `/tokenize` IDs 复核通过。
+- `bash tokenes_r/cache/p2-smoke-001-preflight/observe.command.sh --resume --only-reader 14b` 使用原 `config_id`，wall time 69.18 秒，退出 2。SQLite 仍只有五次成功检索，ES 主分片查询数保持为 6（含基线 1）。40 个主观测键均落盘，7B 与 14B 在 20 个对应键上的段落 IDs、原始排名、完整 messages 和实际提交的 token ID 序列逐个相同。
+- 14B 20 次主尝试中，首题原序一条有效，独立复核 Acc、EM、F1 均为 1，输入 799 token 与引擎一致，输出 125 token，`finish_reason=stop`，耗时 5.606 秒（该条 22.30 输出 token/秒）。其余 19 条为 `api_error`（HTTP 500 两条，连接重置 17 条），无可验证的引擎 token、答案或评分。完整题分母 0，翻转率未定义。全部尝试活跃时间 58.439 秒，0.342 尝试/秒，客户端延迟均值 2.922 秒、中位数 0.110 秒、P95 7.860 秒、最大 50.683 秒，含失败。缺少 19 条输出计数，无法估计稳定输出吞吐。14B 诊断和完成态恢复去重检查因引擎退出未执行。
+- vLLM 日志先在 XFormers 的 `PagedAttention.forward_prefix` 路径报 Triton CUDA `device kernel image is invalid`，随后异常处理向 `/tmp` 写输入转储时触发 `Errno 28`，API 进程退出。根盘只剩 81,920 字节。尚未核实 CUDA kernel image 无效的具体兼容性原因。[vLLM 0.6.1 XFormers 实现](https://github.com/vllm-project/vllm/blob/v0.6.1/vllm/attention/backends/xformers.py)
+
+### 清理、恢复与结论
+
+- 14B 异常退出后，保护脚本尝试恢复 7B，状态为 `recovery_failed`。随后只将本轮 4,723,826,688 字节的 `/tmp/err_execute_model_input_20261207-172911.pkl` 移至 A800 私有审计目录 `/nas/luoyichen/vllm-deploy/tokenes-r-p2-gpu3-switch-001/`，核对大小一致，容器盘恢复到 4,724,019,200 字节可用。按原参数启动 `qwen25-8002`，新 PID `2773422`，原远端 8002 与本机 18000 在 `2026-12-08 02:33:02 JST` 复核健康 HTTP 200。旧 7B 模型、vLLM 版本、缓存配置和合成输入 token IDs 与切换前一致。7B 恢复日志为 `/nas/luoyichen/vllm-deploy/qwen25-8002-p2-restore.HsOrbs.log`。
+- 本次专用 18001 转发已取消，随后以 `ssh -S <本轮 control> -O exit a800` 关闭专用连接，远端 8003、本机 18001 均无监听。原 `18000:localhost:8002` 转发和私有 ES 19220 在线。ES、权重、数据、SQLite、诊断和所有日志均保留。14B 全启动和故障日志保存在 `tokenes_r/cache/p2-smoke-001-preflight/14b-vllm-full.log`，独立审计为 `14b-independent-audit.json`，恢复核验为 `7b-restored-service.json`、`7b-restored-remote.log` 及 `manual-7b-recovery.log`。
+- **P2 未通过（14B 推理故障）。** 检索 5/5、有效主观测 21/40、同输入诊断 1/2。禁止用 14B 的部分成功记录估计完整题翻转率。200 题 G0、G1 和 G2 均未启动。
+
+正式 G0 配置暂不冻结。保持 `g0-en-v1-candidate`、`temperature=0`、`top_p=1`、`max_tokens=256`、并发 1 和完整题翻转率作为下轮 smoke 候选。建议先验证当前 A800 14B 关闭前缀缓存的部署，单独确认连续共享前缀的合成输入能生成，确保异常转储使用有余量的隔离环境。通过后再冻结新的 14B release 和两模型共享配置，并复测 40 条主观测及两个诊断。若正式实验需要前缀缓存，先在与 GPU 驱动、Triton、CUDA 兼容的环境独立验收该路径。正式 G0 使用 Wikipedia `20231101.en` 与 Pyserini BM25，另行确认 200 题清单及 14B 翻转率初定 10% 门槛。[NVIDIA CUDA 兼容性说明](https://docs.nvidia.com/deploy/cuda-compatibility/)
 
 ## 6. 会话日志（追加，保留历史）
 
@@ -231,6 +242,8 @@ P2 现为检索 5/5、主生成 20/40、同输入诊断 1/2。跨 Reader 一致�
 - NAS 验收后确认现有 7B 的运行、排队和 swap 请求均为 0。执行 `bash tokenes_r/cache/p2-smoke-001-preflight/observe.command.sh --only-reader 7b`，输出 `tokenes_r/cache/g0/p2-smoke-001/`，候选 Prompt `g0-en-v1-candidate`、并发 1、温度 0、`top_p=1`、`max_tokens=256`、超时 90 秒。7B 阶段命令日志为 `7b-main.log`。
 - 7B 主命令、`python3 .../verify_observations.py --stage 7b .../p2-smoke-001`、同配置恢复与单独诊断均退出 0。实际成绩、完整题分母、延迟与吞吐见第 5 节。恢复和诊断前后的 SQLite 快照、ES 查询统计及阶段汇总均已保存。等待用户明确批准 7B 停机和 GPU 3 切换窗口。
 - 完成 7B 验收后，A800 只读复查退出 0。GPU 3 UUID 和现有 7B 的 PID 2024036、tmux 会话、8002 端口均与执行前相同，卡上仍余 1,936 MiB，8003 空闲。核对日志为 `a800-before-switch-readonly.log`。现有 7B 继续在线。
+- 用户明确授权现在切换。`authorized-switch-preflight.log` 记录停机前检查，确认同一个 7B PID、GPU 3 UUID、端口和空队列。为应对 SSH 连接波动，在 A800 以专用 tmux 执行切换与恢复保护，停止前完成脚本语法和只读检查。14B 使用原 runbook 的启动参数，15 分钟保护到期或 14B 提前退出时走原 7B 恢复流程。
+- 14B 服务身份、分词和第一条生成通过，后续前缀缓存路径使引擎崩溃。原 7B 经保存本次故障转储和手动启动后通过恢复验收。故障、已落盘数据和正式 G0 的候选调整见第 5 节。
 
 ### 后续会话记录模板
 
