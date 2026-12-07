@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest.mock import patch
 
 from tokenes_r.adapters import Elasticsearch, OpenAIReader, ServiceError, prompt_messages
 from tokenes_r.data import K, make_orders, question_key, sample_train
@@ -319,6 +320,56 @@ class RunTests(unittest.TestCase):
 
     def test_cli_rejects_legacy_subset(self):
         self.assertEqual(main(["sample", "--train-file", "train_5000.jsonl"]), 1)
+
+    def test_cli_runs_readers_separately_under_one_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            source = folder / "hotpot_train_v1.1.json"
+            source.write_text(json.dumps([dict(
+                _id="one", question="Question one?", answer="Paris",
+            )]))
+            (folder / "tokenizer_config.json").write_text("{}")
+            output = folder / "run"
+            args = [
+                "run", "--train-file", str(source), "--sample-size", "1", "--output", str(output),
+                "--es-url", "http://es", "--index-uuid=old-fixture",
+            ]
+            for reader in READERS:
+                args.extend([
+                    f"--url-{reader}", f"http://{reader}/v1", f"--release-{reader}", f"fixture-{reader}",
+                    f"--tokenizer-{reader}", str(folder),
+                ])
+            search = FakeSearch()
+            requests = []
+
+            def request(_, payload, *_args):
+                requests.append(payload)
+                return completion(payload)
+
+            def make_reader(config, tokenizer, max_tokens, timeout, api_key):
+                return OpenAIReader(config, tokenizer, max_tokens, timeout, api_key, request=request)
+
+            with (
+                patch("tokenes_r.g0.Elasticsearch", return_value=search),
+                patch("tokenes_r.g0.OpenAIReader", side_effect=make_reader),
+                patch("tokenes_r.g0.load_tokenizer", return_value=FakeTokenizer()) as load,
+            ):
+                self.assertEqual(main([*args, "--only-reader", "7b"]), 0)
+                manifest = json.loads((output / "manifest.json").read_text())
+                first = json.loads((output / "summary.json").read_text())
+                self.assertEqual(first["readers"]["7b"]["valid_observations"], 4)
+                self.assertEqual(first["readers"]["14b"]["status_counts"], {"missing": 4})
+                self.assertEqual(main([*args, "--resume", "--only-reader", "14b"]), 0)
+                self.assertEqual(load.call_count, 2)
+
+            self.assertEqual(json.loads((output / "manifest.json").read_text()), manifest)
+            self.assertEqual(search.searches, {"Question one?": 1})
+            self.assertEqual(search.verifications, 1)
+            self.assertEqual([row["model"] for row in requests],
+                             ["Qwen2.5-7B-Instruct"] * 4 + ["Qwen2.5-14B-Instruct"] * 4)
+            self.assertEqual([row["prompt"] for row in requests[:4]], [row["prompt"] for row in requests[4:]])
+            summary = json.loads((output / "summary.json").read_text())
+            self.assertEqual(summary["readers"]["14b"]["valid_observations"], 4)
 
 
 if __name__ == "__main__":

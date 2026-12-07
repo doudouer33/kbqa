@@ -1,6 +1,6 @@
 # P2 provisional Smoke Test 操作清单
 
-主观测为原始 HotpotQA 训练集 5 题、每题 k=8、四种顺序、两个 Reader，共 40 条。以下命令从本机 `kbqa/` 根目录执行。ES 副本和服务、NAS 迁移及 A800 GPU 分配分别等待用户确认。
+主观测为原始 HotpotQA 训练集 5 题、每题 k=8、四种顺序、两个 Reader，共 40 条。除标明在 A800 执行的命令外，均从本机 `kbqa/` 根目录执行。14B 使用用户指定的 GPU 3。ES 副本和服务、NAS 迁移和现有 7B 的停机窗口分别等待确认。
 
 ## 1. 恢复隔离的 Elasticsearch
 
@@ -109,35 +109,76 @@ curl --noproxy '*' -fsS --max-time 30 'http://127.0.0.1:19220/hotpotqa/_count'
 )
 ```
 
-## 3. 在获分配的 A800 上启动独立 14B
+## 3. 在 A800 GPU 3 上切换 Reader
 
-候选为 GPU 2，UUID `GPU-22d0e626-b6ec-a833-ffde-255fa42bee55`。盘点时该卡一个进程占用约 17.2 GiB，空闲约 62.1 GiB。需要确认该卡已有任务的资源窗口和共享许可。TP=1、BF16、32768 上下文、最多 4 个调度序列。权重约 27.5 GiB，每个满长序列的 BF16 KV 约 6 GiB。vLLM 的显存预算约 47.6 GiB（0.60 × 81,251 MiB），启动前要求空闲至少 55,000 MiB，并复查同卡任务。计划开启 14B 前缀缓存，7B 继续使用现有缓存关闭的服务，分别记录性能。
+GPU 3 的 UUID 为 `GPU-054875b6-b967-b153-269d-0f3ea92a6b65`。复查时该卡空闲 1,936 MiB，现有 7B 在 tmux 会话 `qwen25-8002` 使用同一张卡。A800 查到的 Conda 环境为 `/nas/luoyichen/miniconda3/envs/vllm061`，现有 7B 也使用该解释器。GPU 2 不用于本次 P2。
+
+先使用现有 7B 完成 20 条主观测和一次稳定性诊断。检查产物与有效分母后，在获准的窗口切换。以下停机命令在 A800 执行。它会验证目标会话的 pane 进程确实是 GPU 3 上的现有 7B，并向该进程发送 TERM。
+
+```bash
+(
+  set -euo pipefail
+  p2_pane="$(tmux display-message -p -t qwen25-8002:0.0 '#{pane_pid}')"
+  /nas/luoyichen/miniconda3/envs/vllm061/bin/python - "$p2_pane" <<'PY'
+from pathlib import Path
+import sys
+
+process = Path("/proc") / sys.argv[1]
+args = (process / "cmdline").read_bytes().split(b"\0")
+env = (process / "environ").read_bytes().split(b"\0")
+if (
+    b"vllm.entrypoints.openai.api_server" not in args
+    or b"--port" not in args or args[args.index(b"--port") + 1] != b"8002"
+    or b"--model" not in args or args[args.index(b"--model") + 1]
+    != b"/nas/luoyichen/llm_model/Qwen2.5-7B-Instruct"
+    or b"CUDA_VISIBLE_DEVICES=3" not in env
+):
+    raise SystemExit("7B process identity check failed")
+PY
+  kill -TERM "$p2_pane"
+)
+```
+
+确认 8002 释放并复查 GPU 3 进程后启动 14B。TP=1、BF16、32768 上下文、最多 4 个调度序列。权重约 27.5 GiB，每个满长序列的 BF16 KV 约 6 GiB。显存预算约 47.6 GiB，启动前要求空闲至少 55,000 MiB。14B 开启前缀缓存，7B 运行时按现有关闭配置记录。两个阶段分别记录性能。
 
 ```bash
 ssh -S none -o BatchMode=yes -o ClearAllForwardings=yes -o StrictHostKeyChecking=yes \
   -o UpdateHostKeys=no -o ConnectTimeout=8 a800 'bash -s' <<'A800'
 set -euo pipefail
 umask 077
-p2_gpu=GPU-22d0e626-b6ec-a833-ffde-255fa42bee55
+p2_gpu=GPU-054875b6-b967-b153-269d-0f3ea92a6b65
 p2_model=/nas/luoyichen/llm_model/Qwen2.5-14B-Instruct
 p2_run=/nas/luoyichen/vllm-deploy/tokenes-r-p2-14b-001
 p2_python=/nas/luoyichen/miniconda3/envs/vllm061/bin/python
+p2_session=tokenes-r-p2-14b-001
 test -f "$p2_model/model.safetensors.index.json"
-p2_listeners="$(ss -H -ltn '( sport = :8003 )')"
+p2_index="$(nvidia-smi -i "$p2_gpu" --query-gpu=index --format=csv,noheader,nounits)"
+test "$p2_index" -eq 3
+p2_listeners="$(ss -H -ltn '( sport = :8002 or sport = :8003 )')"
 test -z "$p2_listeners"
+p2_compute="$(nvidia-smi -i "$p2_gpu" --query-compute-apps=pid --format=csv,noheader,nounits)"
+test -z "$p2_compute"
 p2_free="$(nvidia-smi -i "$p2_gpu" --query-gpu=memory.free --format=csv,noheader,nounits | tr -d '[:space:]')"
 test "$p2_free" -ge 55000
+if tmux has-session -t "=$p2_session" 2>/dev/null; then exit 1; fi
 mkdir "$p2_run"
 mkdir "$p2_run/cache" "$p2_run/cache/cuda"
-nohup env CUDA_VISIBLE_DEVICES="$p2_gpu" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+cat > "$p2_run/start.sh" <<'READER'
+set -euo pipefail
+p2_run=$1 p2_index=$2 p2_python=$3 p2_model=$4
+exec >> "$p2_run/vllm.log" 2>&1
+printf '%s\n' "$$" > "$p2_run/vllm.pid"
+exec env CUDA_VISIBLE_DEVICES="$p2_index" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
   XDG_CACHE_HOME="$p2_run/cache" CUDA_CACHE_PATH="$p2_run/cache/cuda" \
   "$p2_python" -m vllm.entrypoints.openai.api_server \
   --model "$p2_model" --served-model-name Qwen2.5-14B-Instruct \
   --host 127.0.0.1 --port 8003 --tensor-parallel-size 1 --dtype bfloat16 \
   --max-model-len 32768 --max-num-batched-tokens 32768 --max-num-seqs 4 \
   --gpu-memory-utilization 0.60 --swap-space 0 --enforce-eager --enable-prefix-caching \
-  --disable-log-requests > "$p2_run/vllm.log" 2>&1 </dev/null &
-printf '%s\n' "$!" > "$p2_run/vllm.pid"
+  --disable-log-requests
+READER
+tmux new-session -d -s "$p2_session" \
+  "exec bash '$p2_run/start.sh' '$p2_run' '$p2_index' '$p2_python' '$p2_model'"
 A800
 ```
 
@@ -153,14 +194,30 @@ curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:18001/version
 curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:18001/v1/models
 ```
 
-P2 完成后用 `ssh -S "$p2_tunnel_dir/control" -O exit a800` 关闭本次转发。停止本次服务前，从专用 pid 文件读取 PID，核对其命令行和专用端口后向该 PID 发送 TERM。保留日志、副本和权重供审计。
+窗口结束时用 `ssh -S "$p2_tunnel_dir/control" -O exit a800` 关闭本次转发。要释放 GPU 3，核对 `tokenes-r-p2-14b-001:0.0` 的 pane PID、专用 pid 文件及 8003 监听进程一致，随后向该 PID 发送 TERM。保留日志、副本和权重供审计。
+
+如切换窗口要求恢复共享 7B，等 14B 退出、GPU 3 和端口就绪后在 A800 按已核实的原运行参数启动。使用新日志，现有 7B 转发仍指向远端 8002。
+
+```bash
+(
+  set -euo pipefail
+  p2_listeners="$(ss -H -ltn '( sport = :8002 or sport = :8003 )')"
+  test -z "$p2_listeners"
+  p2_compute="$(nvidia-smi -i 3 --query-compute-apps=pid --format=csv,noheader,nounits)"
+  test -z "$p2_compute"
+  if tmux has-session -t '=qwen25-8002' 2>/dev/null; then exit 1; fi
+  p2_log="$(mktemp /nas/luoyichen/vllm-deploy/qwen25-8002-p2-restore.XXXXXX.log)"
+  tmux new-session -d -s qwen25-8002 -c /home/luoyichen \
+    "exec env CUDA_VISIBLE_DEVICES=3 /nas/luoyichen/miniconda3/envs/vllm061/bin/python -m vllm.entrypoints.openai.api_server --model /nas/luoyichen/llm_model/Qwen2.5-7B-Instruct --served-model-name Qwen2.5-7B-Instruct --host 0.0.0.0 --port 8002 >> '$p2_log' 2>&1"
+)
+```
 
 ## 4. 运行与验收
 
-两个 Reader 就绪后，先用合成消息做 14B `/tokenize` 与本机 token ID 序列核对。参考 [README.md](README.md) 的 `g0_smoke`，设置 `G0_ES_URL=http://127.0.0.1:19220`、`G0_ES_INDEX_UUID=-haaVa3LTPuOLKELkUdPgQ`、`G0_14B_URL=http://127.0.0.1:18001/v1` 和两个实际 Reader release。
+参考 [README.md](README.md) 的 `g0_smoke`，设置 `G0_ES_URL=http://127.0.0.1:19220`、`G0_ES_INDEX_UUID=-haaVa3LTPuOLKELkUdPgQ`、`G0_14B_URL=http://127.0.0.1:18001/v1` 和两个 Reader release。第一阶段前用校验后的 checkpoint 与部署命令确定 14B 身份。第二阶段前核实实际部署相符，并用合成消息检查 14B `/tokenize` 与本机 token ID。
 
-- 先以并发 1 和候选 `g0-en-v1-candidate` 执行，`temperature=0`、`top_p=1`、`max_tokens=256`。保存主运行命令、各端配置、日志和端到端 wall time。
+- 先运行 `g0_smoke --only-reader 7b`，切换后在同一个目录执行 `g0_smoke --resume --only-reader 14b`。采用并发 1 和候选 `g0-en-v1-candidate`，`temperature=0`、`top_p=1`、`max_tokens=256`。分别保存实际命令、配置、日志和 wall time。
 - 对照 SQLite 尝试记录、`retrieval.jsonl` 和 `contexts.jsonl`，确认五个 qid 各一次检索，每题原序加三种互异排列。对照两端 JSONL 核实段落 IDs、原始排名和完整 messages 相同，每 Reader 恰有 20 个独立有效键。
 - 检查每个请求 `len(prompt_token_ids) == input_tokens == engine_input_tokens`、输出 token、`finish_reason`、最终答案提取与失败原因。用原始输出末行和 gold 独立复算 Acc、EM、F1，复核逐题四次 Acc 和完整题翻转率分母。
-- 同配置执行一次 `g0_smoke --resume`，比较恢复前后 SQLite 尝试计数和主观测键。选固定清单第一题的原序输入，每 Reader 复用已保存的 token IDs 和解码参数额外发一次请求。独立记录两次诊断，与主观测比较响应文本、答案、评分和 token，诊断计数单列。
+- 每阶段结束后以相同 Reader 加 `--resume` 做一次去重检查，比较 SQLite 尝试计数和主观测键。该 Reader 在线时，选固定清单第一题的原序输入，复用已保存的 token IDs 和解码参数额外发一次请求。独立记录两次诊断，与主观测比较响应文本、答案、评分和 token，诊断计数单列。
 - 各 Reader 分开报延迟、请求/秒、输出 token/秒以及实测失败。按真实速率估计后续耗时。并发 1 的结果建立基线，后续并发结合 GPU 和服务窗口验证。

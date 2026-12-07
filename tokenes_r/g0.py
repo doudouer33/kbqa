@@ -224,6 +224,7 @@ def parse_args(argv=None):
         action.add_argument("--sample-size", type=positive_int, default=200)
     run.add_argument("--output", type=Path, required=True)
     run.add_argument("--resume", action="store_true")
+    run.add_argument("--only-reader", choices=READERS, help="run one Reader under the same two-Reader configuration")
     run.add_argument("--es-url", type=service_url, required=True)
     run.add_argument("--index", default="hotpotqa")
     run.add_argument("--index-uuid", required=True)
@@ -256,6 +257,8 @@ def main(argv=None):
         search = Elasticsearch(args.es_url, args.index, args.index_uuid, args.timeout)
         readers = {}
         for reader, config in manifest["config"]["generation"]["readers"].items():
+            if args.only_reader is not None and reader != args.only_reader:
+                continue
             env = config["api_key_env"]
             api_key = os.environ.get(env) if env else None
             if env and not api_key:
@@ -269,11 +272,12 @@ def main(argv=None):
         return 1
 
     print(output / "summary.json")
+    selected_reports = (summary["readers"][reader] for reader in readers)
     return 0 if all(
         report["complete_questions"] == report["expected_questions"]
         and report["token_check_counts"].get("match", 0) == report["expected_observations"]
         and report["tokens"]["output_tokens"]["denominator"] == report["expected_observations"]
-        for report in summary["readers"].values()
+        for report in selected_reports
     ) else 2
 
 

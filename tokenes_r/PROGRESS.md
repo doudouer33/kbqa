@@ -1,10 +1,10 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-07（完成 G0 / P2 服务与资源复查，待资源操作确认）
+最后更新：2026-12-08（按 GPU 3 单卡分阶段准备 P2）
 
 ## 1. 当前状态
 
-- 当前阶段：G0 / P2 已获准，已完成只读复查及部署准备。ES 副本和服务、14B 迁移、GPU 分配及 14B 启动等待专项确认。
+- 当前阶段：G0 / P2 已获准，用户指定 14B 使用 GPU 3。ES 副本和服务、14B 迁移及现有 7B 的切换窗口仍待专项确认。
 - 科学依据：TokenES-R_v2_正式实验方案.md，2026-12-05 版，2026-12-07 已同步工程与实验边界。
 - 当前目标：验证固定 top-8 段落顺序变化对 Qwen2.5-14B/7B 在 HotpotQA 训练题上的正确性影响。
 - 实验状态：P2 实际生成 0/40，重复诊断 0/2。现有 7B 端点复查通过，旧 ES 和 A800 14B 待就绪。实际 G0 未运行，gate 不可判定。
@@ -67,8 +67,8 @@
 
 ## 4. 阻塞与交接
 
-- **真实 Smoke Test 前提。** 等待用户确认旧 ES 离线复制窗口和私有实例、NAS 至少 35 GiB 可用配额和迁移许可，以及独立 14B 实例的 GPU 分配和共享窗口。候选 GPU 2 已有任务，部署前复查至少 55,000 MiB 空闲。真实命令见 [P2_RUNBOOK.md](P2_RUNBOOK.md)。
-- **P2 建议。** 使用 README 的 5 题命令，预期 5 次有效检索、20 种题目与顺序组合、每 Reader 20 条有效观测。核对共享上下文、唯一键、末行、引擎 usage、耗时和一轮无新增请求的恢复。额外重复两 Reader 的同一条已记录输入，将诊断记录放在主观测之外。之后冻结 Prompt、解码和格式失败口径。正式 G0 另需正式索引、生成方式及 10% 门槛确认。
+- **真实 Smoke Test 前提。** 等待确认旧 ES 离线复制窗口和私有实例、14B 迁移许可，以及 GPU 3 的现有 7B 停机窗口。用户预计 NAS 空间充足，挂载容量已核对，目录配额仍无实测。GPU 3 当前由 7B 使用，切换前先完成其主观测及诊断。切换后复查 GPU 3 至少 55,000 MiB 空闲。命令见 [P2_RUNBOOK.md](P2_RUNBOOK.md)。
+- **P2 建议。** 在同一目录先用 `--only-reader 7b`，获准切换并核实 14B 后用 `--resume --only-reader 14b`。预期 5 次有效检索、20 种题目与顺序组合、每 Reader 20 条有效观测。核对共享上下文、唯一键、末行、引擎 usage、耗时及恢复去重。每个 Reader 在线时各复测一条原序输入，诊断单列。之后冻结 Prompt、解码和格式失败口径。正式 G0 另需正式索引、生成方式及 10% 门槛确认。
 - **可直接复查的命令。** 以下从本机仓库根执行。完整测试和 P2 启动命令见 README。
 
 ```sh
@@ -89,6 +89,12 @@ ssh -S none -o BatchMode=yes -o ClearAllForwardings=yes -o StrictHostKeyChecking
 | A800 显存与部署 | 四卡均有进程。GPU 0/1/2/3 分别空闲 35,062 / 56,042 / 63,595 / 1,936 MiB。GPU 2 有一个使用约 17.2 GiB 的进程。候选 14B 为 GPU 2、TP=1、BF16、32768 上下文、最多 4 个调度序列、0.60 显存预算（约 47.6 GiB）。远端 8003、本机 18001 未监听。已只读核对安装的 vLLM 支持部署参数，实际服务初始化仍待运行验证。 |
 
 P2 样本按 qid 排序后用 seed 42 采 5 条。实际清单位于 `/tmp/tokenes-r-p2-audit.D1rVbH/sample-5.json`。按清单顺序的 qid 为 `5ae4ddfc55429960a22e0202`、`5a7cbd8c554299683c1c635e`、`5a73cc7c55429908901be339`、`5a8dc242554299653c1aa154`、`5a8ad35d55429950cd6afba1`。源 SHA-256 与 P0 一致。
+
+### P2 单卡切换复查（2026-12-08）
+
+- 用户指定 GPU 3 用于 14B。复查时 7B 仍监听远端 8002，GPU 3 只剩 1,936 MiB。tmux 会话为 `qwen25-8002`，pane 内 7B 进程使用 `CUDA_VISIBLE_DEVICES=3` 及 `/nas/luoyichen/miniconda3/envs/vllm061/bin/python`。A800 已检查的 Conda 目录只发现 `vllm061`，版本为 vLLM 0.6.1.post1+cu118 和 Torch 2.4.0+cu118。
+- NAS `df` 仍显示约 10 PiB available，A800 目标 checkpoint、暂存目录和 14B 运行目录尚不存在。已记录旧 7B 原运行参数、专用 14B tmux 启动命令和同卡恢复流程。
+- 本机旧 ES 端口仍未监听，也未见旧节点进程或数据锁使用者。尚未启动服务、迁移权重、切换 GPU 3 或发送生成请求。
 
 ## 5. 实验记录（当前无结果）
 
@@ -155,6 +161,13 @@ G0 结论：未执行，不可判定。历史 7B 实验的相邻 k 翻转数据�
 - `python -m tokenes_r.g0 sample --train-file raw_data/hotpotqa/hotpot_train_v1.1.json --sample-size 5` 退出 0。用 `bash -n` 检查 P2 操作清单和 README shell 片段，均通过。在 `/tmp` 用合成文件验证 `rsync --dry-run` 参数，退出 0。实际 HotpotQA UUID 以连字符开头，README 改为 `--index-uuid="${G0_ES_INDEX_UUID:?}"`，已验证 argparse 解析。
 - 以 GPU 屏蔽环境复跑 `python -m unittest discover -s tokenes_r/tests -v`，10 项通过，退出 0。`git diff --check -- tokenes_r` 退出 0。确认 ES 副本和 Smoke 产物路径都命中 Git 的 `cache/` 忽略规则。
 - 未复制索引、写入远端 NAS、启动服务、分配 GPU 或发送生成请求。待专项确认后依次执行 [P2_RUNBOOK.md](P2_RUNBOOK.md) 的资源步骤和 5 题 Smoke。40 条主观测与两次同输入诊断分别记录，正式 G0 的配置建议待实测。
+
+### 2026-12-08 — 按 GPU 3 准备分阶段 Smoke
+
+- 通过 A800 的 `nvidia-smi`、`ss`、`tmux list-panes`、`/proc` 启动参数及 Conda 环境版本核对 GPU 3 与现有 7B。各检查退出 0。按用户指定的 GPU 3 修订部署清单，记录 7B 身份确认、14B 专用 tmux 及恢复 7B 的命令。
+- 增加 `--only-reader`。两次执行共用一个配置指纹和检索缓存，第一段汇总保留 14B 待补观测，第二段补齐。CPU 模拟 CLI 测试验证同一题只检索一次、两端发送相同排列、分阶段均只请求选定 Reader。
+- 从仓库根执行 `CUDA_VISIBLE_DEVICES='' PYTHONPATH=/tmp/tokenes-r-p1-deps.s6ohAo /media/data/conda/dengxin/vllm/bin/python -m unittest discover -s tokenes_r/tests -v`，11 项通过，退出 0。操作清单与 README 的 shell 片段通过 `bash -n`，`git diff --check` 退出 0。
+- 实际 Smoke 仍为 0/40，重复诊断 0/2。下一步待确认 ES、迁移及 7B 切换窗口，随后执行 `g0_smoke --only-reader 7b` 和 `g0_smoke --resume --only-reader 14b`。
 
 ### 后续会话记录模板
 

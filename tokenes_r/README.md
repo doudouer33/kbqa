@@ -53,7 +53,7 @@ export CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1
 
 ### P2 provisional Smoke Test 入口
 
-P2 服务就绪后，在上面的本机 CPU 环境执行。ES、NAS 和 A800 资源及启动步骤见 [P2 操作清单](P2_RUNBOOK.md)。填写 `G0_ES_URL`、`G0_ES_INDEX_UUID`、`G0_14B_URL`，以及能识别实际运行实例、checkpoint 和引擎配置的 `G0_7B_RELEASE`、`G0_14B_RELEASE`。7B 默认使用已有本机转发。若服务公布的模型 ID 不同，传对应的 `--model-7b` 或 `--model-14b`。
+在本机 CPU 环境执行。ES、NAS 和 A800 GPU 3 的 Reader 切换步骤见 [P2 操作清单](P2_RUNBOOK.md)。第一阶段前填写 `G0_ES_URL`、`G0_ES_INDEX_UUID`、`G0_14B_URL` 和两端的 release；第二阶段前核实 14B 与记录的 checkpoint 和引擎配置一致。7B 默认使用已有本机转发。若服务公布的模型 ID 不同，传对应的 `--model-7b` 或 `--model-14b`。
 
 ```sh
 g0_smoke() {
@@ -67,17 +67,19 @@ g0_smoke() {
     --tokenizer-14b /media/hnu/LLM/Qwen2.5-14B-Instruct \
     --order-seed 42 --max-tokens 256 --timeout 90 --workers 1 "$@"
 }
-g0_smoke
+g0_smoke --only-reader 7b
+# 完成 7B 验收并在获准窗口切换到 14B 后运行
+g0_smoke --resume --only-reader 14b
 ```
 
 如需认证，传 `--api-key-env-7b` 或 `--api-key-env-14b` 并指定保存密钥的环境变量名。密钥值不落盘。该入口需要服务支持整数 token ID 形式的 `/v1/completions`。
 
-同一配置用 `g0_smoke --resume` 恢复。已提交的成功检索和终态生成会复用，未写入的观测与 API 失败可补跑。短列表、重复段落或检索错误会保留尝试记录，恢复时重新检索相应题目。改动配置后使用新目录。客户端中断于服务返回与本地提交之间时，恢复可能重发该请求。
+同一配置加 `--resume` 恢复，两个 Reader 的配置和输出目录在两个阶段保持一致。`--only-reader` 只决定本阶段发给哪个 Reader 请求，整份汇总仍包含两者的分母。已提交的成功检索和终态生成会复用，未写入的观测与 API 失败可补跑。短列表、重复段落或检索错误会保留尝试记录，恢复时重新检索相应题目。改动实验配置后使用新目录。客户端中断于服务返回与本地提交之间时，恢复可能重发该请求。
 
 ### P1 运行产物与评分候选
 
 - `manifest.json` 和 `questions.jsonl` 保存配置、版本、源码指纹和完整问题清单。检索成功后，两个 Reader 共用 `retrieval.jsonl` 的 top-8 和 `contexts.jsonl` 的四种排列。
-- `run.sqlite3` 按键逐次提交尝试记录。运行结束时导出 `predictions.jsonl` 的每键最新观测、`per_question.jsonl` 的逐题翻转和 `summary.json` 的分母、状态、质量和成本。退出码 0 表示观测齐全且输入 token 核对通过、输出 token 齐全，2 表示有缺失或异常，1 表示运行错误。输出目录在 Git 忽略范围内。
+- `run.sqlite3` 按键逐次提交尝试记录。运行结束时导出 `predictions.jsonl` 的每键最新观测、`per_question.jsonl` 的逐题翻转和 `summary.json` 的分母、状态、质量和成本。退出码 0 表示本次所选 Reader 的观测、输入计数核对和输出 token 均齐全，2 表示缺失或异常，1 表示运行错误。整轮 P2 需在汇总中核对两个 Reader 各 20 条。输出目录在 Git 忽略范围内。
 - 两个 Reader 使用相同的零样本提示和 `temperature=0`。仅对唯一的非空 `Final answer:` 末行评分，Acc 为归一化标准答案的子串匹配。格式失败、截断、超长和输入 token 计数不符均单列，候选规则下无 Acc。翻转率以具有四次有效 Acc 的题为分母。
 - 延迟为客户端逐请求往返时间。请求吞吐量按历次请求活跃时段的并集计算。缓存 token 和引擎 usage 缺失时保留空值。P2 核实后再冻结候选配置。
 
