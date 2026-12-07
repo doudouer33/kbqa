@@ -1,19 +1,19 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-07（完成 G0 / P0 资源盘点）
+最后更新：2026-12-07（完成 G0 / P1 代码和 CPU 验证）
 
 ## 1. 当前状态
 
-- 当前阶段：G0 / P0 已完成，等待授权进入 P1。
+- 当前阶段：G0 / P1 已完成。P2 实际 Smoke Test 待授权和环境确认。
 - 科学依据：TokenES-R_v2_正式实验方案.md，2026-12-05 版，2026-12-07 已同步工程与实验边界。
 - 当前目标：验证固定 top-8 段落顺序变化对 Qwen2.5-14B/7B 在 HotpotQA 训练题上的正确性影响。
-- 实验状态：G0 未运行，gate 不可判定。7B 在 A800 上的服务已通过端口转发验证；14B 本地权重齐全，A800 尚未部署；正式 Pyserini 索引未找到。
-- 已完成：读完本目录五份文档，核对训练集全量记录、旧索引、Reader 权重、本机与 A800 的推理环境、共享服务和旧评测工具。只读取训练题和旧实验配置、日志及历史训练检索记录，未发出生成请求。
+- 实验状态：实际 G0 未运行，gate 不可判定。P0 核实了 7B 转发和本机 14B 权重，A800 14B 部署、可用的 ES 接口和正式 Pyserini 索引仍待就绪。
+- 已完成：独立的 G0 预试 CLI、数据与排列、薄适配器、增量 journal、评分及统计。P1 的 HTTP 测试仅连接本机临时模拟服务，使用合成题和合成响应。
 
 | 项目 | 状态 |
 | --- | --- |
 | P0：环境及旧代码摸底 | DONE |
-| P1：G0 最小闭环实现 | NOT_STARTED |
+| P1：G0 最小闭环实现 | DONE |
 | P2：Smoke test | NOT_STARTED |
 | P3：G0 正式运行 | NOT_STARTED |
 | G0 / G0′ / G1 | NOT_RUN |
@@ -57,18 +57,19 @@
 - `official_evaluation/hotpotqa/hotpot_evaluate_v1.py` 的 `normalize_answer`、EM 和带 yes/no/noanswer 特判的 token F1 可作为复用候选。现有模块顶层依赖 `ujson`，在旧环境直接运行了 7 项断言。主 Acc 延用 `evaluate_final_acc.py` 的逐标准答案、归一化后子串匹配语义，仅接收提取后的最终答案。用测试显式固定字面子串的边例，例如 `no` 匹配 `not sure`；空归一化 gold 必须先验证，避免空串无条件命中。
 - `evaluate.py` 和 `evaluate_final_acc.py` 中旧 `answer_extractor` 找不到匹配时会返回整段；旧评测还绑定 Jsonnet、旧预测目录或 DROP/SQuAD 指标。G0 独立实现固定末行提取与观测汇总。`analysis/hotpot_formal_1000_20261014/` 的历史逐 k F1 曲线用于背景；`analysis/hotpot_formal_runner/` 的配置指纹、原始响应先落盘和恢复核对适合参考。`predict.py` 会调旧 Jsonnet 可配置推理，`llm_server/serve.py` 在启动时加载 Transformers 模型，旧 HotpotQA 正式配置使用 15-shot、原答案提取和上下文过滤。G0 使用独立编排、零样本 prompt 和 v2 Acc。
 
-## 3. P1 实施建议（等待授权）
+## 3. P1 实现与待冻结设置
 
-1. **独立入口和训练清单。** 在 `tokenes_r/` 先完成 CPU 可测的运行骨架。建议按 qid 排序，用固定 seed 42 无放回采样，保存源 SHA-256、采样规则、Python 版本和有序 qid 清单。输出建议用已验证被根 `.gitignore` 忽略的 `tokenes_r/cache/g0/<run_id>/`，manifest 标明 `official` 或 `provisional`。新 run 独立路径，恢复时核对数据、索引、排列、Reader、prompt 与解码配置的身份。
-2. **一次检索和共享排列。** 定义检索缓存契约并用 fixture 验收，预算固定 k=8。正式后端加载明确的本地 Pyserini 索引路径，每题缓存 top-64 再取前缀；获批的旧 ES 预试可仅缓存 top-8。保存原始 BM25 来源、分数、排名、ID 和正文，短列表或重复 ID 单列失败。用稳定的逐题 seed 保存原序和三种互异排列，两 Reader 共享；prompt 使用逐段固定格式，原始 rank/分数仅入日志。
-3. **Reader 和 token。** 按配置注入模型路径或 base URL 和实际 model ID。A800 上优先复用已有 CUDA 11.8 环境，给 14B 单独选有余量且获分配的卡，在获授权后核实/同步 checkpoint 至 NAS，以独立端口部署并通过 SSH 转发接入，保留 7B 服务。v2 的正式批量方式可在 A800 运行离线 `LLM.generate`。如果拟用现成 HTTP 服务做预试，优先传入本机官方 chat template 预分词后的 token IDs，并核对服务 `usage`；正式如果沿用 HTTP，先确认运行方式及一致的推理配置。冻结零样本 prompt、temperature=0、输出上限、前缀缓存和实际输入上限。逐输入检查 `prompt_tokens + max_tokens`，超限单列，四种排列均使用完整同一批段落。记录生成耗时、批量吞吐、请求级延迟和可取得的 token/缓存字段，缺失值显式记空。
-4. **评测和恢复。** 候选格式为唯一的非空 `Final answer: ...` 末行。只对该行计算 Acc、EM、F1。持久化 `(dataset, split, qid, k, order_id, reader, run/config)` 及原始输出、实际排列、token、状态；按键验证、恢复和去重。基础设施失败、输出截断、格式错误分别记录，格式错误是否按 Acc=0 计入是开跑前待确认项。报告预期分母和完整题数，按每题四次 Acc 含 0 与 1 计算 flip。CPU 测试覆盖抽样、前缀与段落集合、种子、答案边例、token、失败和恢复；P2 获批后再用 3–5 题（含重复输入诊断）验证实际上下文、引擎 token、格式及延迟。
+1. **训练题与检索。** 使用原始 `hotpot_train_v1.1.json`，按 qid 排序后以 seed 42 无放回采样。一次 ES `_search` 读取旧 HotpotQA 2017 索引的有序 top-8，按索引 UUID 预查身份。查询仅匹配正文，保留 ES 原始命中顺序和分数。短列表、重复 ID、重复正文和检索错误单列。预试固定标记 `provisional`。G1 后用 20231101.en 和 Pyserini BM25 的最终设置复核正式 G0。
+2. **排列与 Prompt 候选。** order_id=0 为原序，其余三次根据全局 seed、问题键和 k 派生逐题 seed 后取互异排列。两个 Reader 共享段落和排列。候选 `g0-en-v1-candidate` 引导 Reader 依据英文段落简短推理，末行只给 `Final answer: <answer>`。不提供示例，段落只标输入位置，避免原始排名或分数给出额外线索。P2 检查输出格式稳定性。
+3. **解码与成本候选。** 非流式 completions，`temperature=0, top_p=1, n=1, max_tokens=256`，本机用各 Reader 的 chat template 生成并保存所提交的 token ID。256 是给简短推理与答案的候选上限，P2 检查是否截断。按各引擎配置校验上下文上限，默认 32768，完整保留段落。客户端默认超时 90 秒、并发 1，适合小批工程排查。记录 usage、客户端延迟、请求活跃时间吞吐量和缓存计数（有则记录）。两端的实际模型上限、服务版本、解码与缓存设置需核实后冻结。
+4. **评分候选。** 只提取唯一的非空 `Final answer:` 末行，随后按 v2 做归一化子串 Acc，直接复用旧 HotpotQA 归一化、EM、F1。格式失败、截断、超长、异常结束、API 失败及 token 计数冲突均保留状态、不给 Acc。用四次合法 Acc 齐备的问题做翻转率分母，同时报告完整预期题数、观测数及各状态分母。格式错误先排除，以便 P2 区分协议遵守和回答质量，P2 后先定口径再跑预试。引擎 usage 缺失单列，合法答案可评分，但运行验收要求逐观测输入计数一致及输出计数齐全。
+5. **恢复。** SQLite 每次尝试独立提交，保存成功缓存、历次失败及唯一观测。新配置用新目录。恢复跳过成功检索和终态生成，补未记录及 API 失败，对没有有效缓存的题重试检索。请求已抵达服务但客户端尚未提交时中断，恢复可重发该请求。结束时导出审计文件到根规则忽略的 `tokenes_r/cache/g0/<run_id>/`。
 
 ## 4. 阻塞与交接
 
-- **P1 可先推进 CPU 部分。** 真实的 14B 运行需确认远端权重来源、NAS 目标路径、卡与独立端口。7B 当前端点已核实，正式运行前还需冻结两 Reader 的配置和输入上限。若旧 BM25 预试获批，先确认服务所有者、隔离方案及 live 查询；正式 G0 另需准备 `20231101.en` 与 Pyserini BM25。FRAMES 来源隔离留待对应阶段。
-- **需要确认的实验设置。** 是否先走旧 HotpotQA BM25 预试；14B 的 A800 部署和资源分配；正式生成方式、格式失败口径和师兄对初定 10% 门槛的确认。P0 没有改变科学配置。
-- **可直接复查的命令。** 以下从本机仓库根执行，检查当前端点和算力。P1 入口及生成命令随实现交付。
+- **真实 Smoke Test 前提。** 按 P0 快照，本机旧 ES 当时未监听。需确认服务所有者和隔离方案，并用训练题验证单次查询。7B 使用现有 A800 服务并复查身份与 token IDs 接口。14B 在 A800 上待独立部署，需确认 checkpoint 来源及存储路径、分配的 GPU、服务端口和转发。P1 未变更这些资源。
+- **P2 建议。** 使用 README 的 5 题命令，预期 5 次有效检索、20 种题目与顺序组合、每 Reader 20 条有效观测。核对共享上下文、唯一键、末行、引擎 usage、耗时和一轮无新增请求的恢复。额外重复两 Reader 的同一条已记录输入，将诊断记录放在主观测之外。之后冻结 Prompt、解码和格式失败口径。正式 G0 另需正式索引、生成方式及 10% 门槛确认。
+- **可直接复查的命令。** 以下从本机仓库根执行。完整测试和 P2 启动命令见 README。
 
 ```sh
 cd /media/hnu/hnu2021/dengxin/luoyichen/kbqa
@@ -125,6 +126,15 @@ G0 结论：未执行，不可判定。历史 7B 实验的相邻 k 翻转数据�
 - CPU 检查：`sha256sum raw_data/hotpotqa/hotpot_train_v1.1.json processed_data/hotpotqa/train.jsonl`、Python 流式对齐 90,447 条 raw/processed 训练记录、本机两个 tokenizer 的加载和分片 header 核验，以及旧 HotpotQA 评分的 7 项断言均退出 0。使用 Elasticsearch 自带 Java 与 Lucene `DirectoryReader` 打开四个现有索引的脚本退出 0。诊断脚本临时放在 `/tmp`，资源路径和观测值已记录在第 2 节。
 - 服务检查：本机历史端口的 `curl` 检查返回连接错误（退出 7）。`ssh -o BatchMode=yes` 访问 `a800` 只读获取 GPU、进程、环境与模型资料，退出 0。当前 `:18000` 的健康、版本、模型列表、OpenAPI 查询和合成消息的 `POST /tokenize` 均成功。没有启动服务、占用 GPU 或运行 G0 生成。
 - 交付仅含本文档。P1、P2、P3 尚未开始，测试题未用于实验。进入下一阶段先复查第 4 节的真实端点，再按获批范围实施。
+
+### 2026-12-07 — 完成 P1 最小闭环与 CPU 验证
+
+- 用户已批准 P1 和七项工程设置，已记入 PLAN.md。新增 `data.py`、`adapters.py`、`evaluate.py`、`storage.py`、`g0.py` 和 `tests/test_g0.py`。旧预测和历史结果未触碰。
+- 在本机 Python 3.12.13 环境通过 `python -m pip install --only-binary=:all: --target /tmp/tokenes-r-p1-deps.s6ohAo ujson==5.10.0` 安装隔离依赖，退出 0。本机环境实测 `ijson 3.5.0`、`transformers 5.12.0`、`tokenizers 0.22.2`。
+- 从仓库根执行 `CUDA_VISIBLE_DEVICES='' PYTHONPATH=/tmp/tokenes-r-p1-deps.s6ohAo /media/data/conda/dengxin/vllm/bin/python -m unittest discover -s tokenes_r/tests -v`，10 项测试通过，退出 0。两套真实 tokenizer 均只在本机 CPU 上离线加载，对同一合成消息各得到 20 个输入 token。
+- 以同一解释器执行 `-m tokenes_r.g0 sample --train-file raw_data/hotpotqa/hotpot_train_v1.1.json --sample-size 200`，退出 0。读取 90,447 条训练记录，样本 200 个唯一 qid，无空归一化 gold，源哈希与 P0 一致。清单输出 `/tmp/tokenes-r-p1-audit.iqpIFP/sample-200.json`，用于核对采样实现。
+- 以同一解释器在 `CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 PYTHONPATH=/tmp/tokenes-r-p1-deps.s6ohAo` 下执行 `/tmp/tokenes-r-p1-final.puzd6Y/mock_http.py`，退出 0。脚本用两道合成题、两套本地 tokenizer 和临时回环 HTTP 服务执行 CLI。检索 2 次，原序与扰动共 8 种上下文，两个模拟 Reader 各 8 条观测且输入 token 计数全匹配。同配置恢复退出 0、无新增请求，修改顺序种子恢复按预期退出 1。汇总位于 `/tmp/tokenes-r-p1-final.puzd6Y/mock-run/summary.json`。这些数字仅是接口测试结果。
+- `git check-ignore -v tokenes_r/cache/g0/p2-smoke-001/run.sqlite3` 退出 0。P1 没有访问实际 ES 或 Reader 服务、占用 GPU、迁移权重或启动正式实验。下一步为第 4 节的 P2 环境核实和 README 的 `g0_smoke` 命令。
 
 ### 后续会话记录模板
 

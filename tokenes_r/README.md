@@ -31,9 +31,55 @@ cd /path/to/kbqa
 codex
 ```
 
-初次指令：阅读 `tokenes_r/` 下 AGENTS.md、PLAN.md、PROGRESS.md、README.md 和正式方案，按 PLAN 当前阶段执行；先做 P0 只读摸底并更新 PROGRESS.md，不改旧代码、不启动正式批量生成。
+会话开始时阅读 `tokenes_r/` 下 AGENTS.md、PLAN.md、PROGRESS.md、README.md 和正式方案，从 PROGRESS.md 的实际断点接续。
 
-如根目录已有 AGENTS.md，遵守其规则；可在其中加入指向本目录的入口，避免 Agent 将历史代码当作当前开发目标。启动命令是示例，未验证服务器 CLI 和路径；实验运行命令、依赖安装及数据位置由 P0/P1 确定后补充，不在这里编造。
+### P1 CPU 验证
+
+以下从 `kbqa/` 根目录运行。本机已有 Python 3.12、`ijson` 和 `transformers`。旧 HotpotQA 评分模块需要 `ujson`，可安装到项目忽略目录。
+
+```sh
+tokenes_python=/media/data/conda/dengxin/vllm/bin/python
+tokenes_deps="$PWD/tokenes_r/cache/p1-deps"
+"$tokenes_python" -m pip install --target "$tokenes_deps" ujson==5.10.0
+export PYTHONPATH="$tokenes_deps${PYTHONPATH:+:$PYTHONPATH}"
+export CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1
+
+"$tokenes_python" -m unittest discover -s tokenes_r/tests -v
+"$tokenes_python" -m tokenes_r.g0 sample \
+  --train-file raw_data/hotpotqa/hotpot_train_v1.1.json --sample-size 200
+```
+
+`sample` 仅输出训练样本清单、来源哈希和采样设置。qid 排序后以 seed 42 无放回抽样。运行参数见 `python -m tokenes_r.g0 run --help`。
+
+### P2 provisional Smoke Test 入口
+
+P2 获批并核实 ES 和两个 Reader 后，在上面的本机 CPU 环境执行。填写 `G0_ES_URL`、`G0_ES_INDEX_UUID`、`G0_14B_URL`，以及能识别实际运行实例、checkpoint 和引擎配置的 `G0_7B_RELEASE`、`G0_14B_RELEASE`。P0 记录的 ES UUID 和 7B 地址可供核对，7B 默认使用已有本机转发。若服务公布的模型 ID 不同，传对应的 `--model-7b` 或 `--model-14b`。
+
+```sh
+g0_smoke() {
+  "$tokenes_python" -m tokenes_r.g0 run \
+    --train-file raw_data/hotpotqa/hotpot_train_v1.1.json --sample-size 5 \
+    --output tokenes_r/cache/g0/p2-smoke-001 \
+    --es-url "${G0_ES_URL:?}" --index hotpotqa --index-uuid "${G0_ES_INDEX_UUID:?}" \
+    --url-7b "${G0_7B_URL:-http://127.0.0.1:18000/v1}" --release-7b "${G0_7B_RELEASE:?}" \
+    --tokenizer-7b /media/hnu/LLM/qwen2.5-7B-Instruct \
+    --url-14b "${G0_14B_URL:?}" --release-14b "${G0_14B_RELEASE:?}" \
+    --tokenizer-14b /media/hnu/LLM/Qwen2.5-14B-Instruct \
+    --order-seed 42 --max-tokens 256 --timeout 90 --workers 1 "$@"
+}
+g0_smoke
+```
+
+如需认证，传 `--api-key-env-7b` 或 `--api-key-env-14b` 并指定保存密钥的环境变量名。密钥值不落盘。该入口需要服务支持整数 token ID 形式的 `/v1/completions`。
+
+同一配置用 `g0_smoke --resume` 恢复。已提交的成功检索和终态生成会复用，未写入的观测与 API 失败可补跑。短列表、重复段落或检索错误会保留尝试记录，恢复时重新检索相应题目。改动配置后使用新目录。客户端中断于服务返回与本地提交之间时，恢复可能重发该请求。
+
+### P1 运行产物与评分候选
+
+- `manifest.json` 和 `questions.jsonl` 保存配置、版本、源码指纹和完整问题清单。检索成功后，两个 Reader 共用 `retrieval.jsonl` 的 top-8 和 `contexts.jsonl` 的四种排列。
+- `run.sqlite3` 按键逐次提交尝试记录。运行结束时导出 `predictions.jsonl` 的每键最新观测、`per_question.jsonl` 的逐题翻转和 `summary.json` 的分母、状态、质量和成本。退出码 0 表示观测齐全且输入 token 核对通过、输出 token 齐全，2 表示有缺失或异常，1 表示运行错误。输出目录在 Git 忽略范围内。
+- 两个 Reader 使用相同的零样本提示和 `temperature=0`。仅对唯一的非空 `Final answer:` 末行评分，Acc 为归一化标准答案的子串匹配。格式失败、截断、超长和输入 token 计数不符均单列，候选规则下无 Acc。翻转率以具有四次有效 Acc 的题为分母。
+- 延迟为客户端逐请求往返时间。请求吞吐量按历次请求活跃时段的并集计算。缓存 token 和引擎 usage 缺失时保留空值。P2 核实后再冻结候选配置。
 
 ## Pipeline 与复用边界
 
@@ -58,4 +104,4 @@ E1 保留八类标签策略，包括同观测 DARS 式。E2 比较固定 k/上�
 
 ## 当前状态
 
-文档准备阶段，P0 尚未开始；本轮新代码、索引、模型运行和实验结果均未核实。以 PROGRESS.md 的真实记录为准。
+P0 盘点与 P1 实现、CPU 验证已完成。P2 实际 Smoke Test、provisional G0 和正式 G0 尚未运行。环境、验证记录和待核实事项见 PROGRESS.md。

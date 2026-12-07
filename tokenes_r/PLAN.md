@@ -4,6 +4,7 @@
 - 依据：TokenES-R_v2_正式实验方案.md（2026-12-05）
 - 当前范围：只落实 G0 最小实验闭环。G0′、G1 和 G2 为后续计划，不代表已授权执行。
 - 已批准范围调整：Adaptive-RAG 不再是 E2 必跑方法，仅保留相关工作与可选端到端对照；E1 不变。正式方案原文由用户同步。
+- P1 已批准的工程设置：G0 预试复用 HotpotQA 2017 Elasticsearch BM25，标记 `provisional`，G1 后用正式索引复核。P1 使用原始 `hotpot_train_v1.1.json`，按 qid 排序后用 seed 42 抽样。本机负责数据、检索、编排和评价，A800 通过 OpenAI 兼容接口负责 Reader。P1 只做实现和 CPU 验证，实际生成属于后续阶段。
 - 目标：在固定问题与固定 top-8 段落内容的情况下，评估改变排列是否使 Qwen2.5-14B 的回答正确性发生显著变化；用 7B 作对照，并实测算力开销。此处的通过门槛是工程 Go/No-Go 规则，不等于统计显著性结论。
 
 ## 1. G0 协议
@@ -30,42 +31,25 @@
 
 ### P0. 只读摸底（第一项实际任务）
 
-- [ ] 从 kbqa 根目录检查仓库状态、根级/子目录 agent 指令以及当前分支；新实现限于 tokenes_r/。
-- [ ] 检查 `raw_data/`、`processed_data/`、`retriever_server/`、`llm_server/`、`predict.py`、`evaluate.py`、`evaluate_final_acc.py`、既有 HotpotQA 分析和实验配置；确认训练题格式、qid、标准答案、是否有 gold 标题、BM25 接口/索引/语料版本、可复用答案归一化。检查数据能否稳定适配统一问题记录；不要直接继承旧预测编排。
-- [ ] 核实服务器实际文件位置、Python/vLLM/Pyserini 环境、GPU 可用性、7B/14B checkpoint、最长输入与推理启动方式；只读检查现有共享服务，不改动。
-- [ ] 确认 v2 原文已放入 Agent 可访问位置。核实 G0 用正式语料还是旧语料预试；若正式语料未就绪，提出是否复用旧索引先做低成本预试。正式 G0 结论需在正式语料核实后成立。
-- [ ] 将已核实路径、复用决策、缺失依赖和拟运行命令写入 PROGRESS.md；本阶段无须生成任何实验答案。
+- [x] 从 kbqa 根目录检查仓库状态、根级/子目录 agent 指令以及当前分支；新实现限于 tokenes_r/。
+- [x] 检查 `raw_data/`、`processed_data/`、`retriever_server/`、`llm_server/`、`predict.py`、`evaluate.py`、`evaluate_final_acc.py`、既有 HotpotQA 分析和实验配置；确认训练题格式、qid、标准答案、是否有 gold 标题、BM25 接口/索引/语料版本、可复用答案归一化。检查数据能否稳定适配统一问题记录；不要直接继承旧预测编排。
+- [x] 核实服务器实际文件位置、Python/vLLM/Pyserini 环境、GPU 可用性、7B/14B checkpoint、最长输入与推理启动方式；只读检查现有共享服务，不改动。
+- [x] 确认 v2 原文可读，核实正式语料和旧语料可用性。用户已批准先用旧索引做预试。
+- [x] 将已核实路径、复用决策、缺失依赖和拟运行命令写入 PROGRESS.md。
 
 验收：真实资源清单、最小实现路线、明确的语料身份和模型可用性。缺失关键依赖时如实阻塞，不能猜路径。
 
 ### P1. 实现 G0 最小闭环
 
-建议以少量脚本/模块组织；以下名称为提议，按 P0 实际发现调整，不要求机械创建所有目录。
+实现入口为 `python -m tokenes_r.g0`，实际文件和命令见 README.md。
 
-```text
-tokenes_r/
-├── AGENTS.md
-├── PLAN.md
-├── PROGRESS.md
-├── README.md
-├── TokenES-R_v2_正式实验方案.md  # 用户提供原文
-├── configs/g0.yaml
-├── data.py
-├── retrieve.py
-├── contexts.py
-├── generate.py
-├── evaluate.py
-├── experiments/g0.py
-└── tests/
-```
-
-- [ ] 独立实现轻量单步 Pipeline，不依赖旧 predict.py/runner.py/Jsonnet；必要时使用薄适配器调用既有检索/生成服务。
-- [ ] 数据：统一 qid、dataset、split、question、answers、gold_titles（若有），固定 seed 不放回采样，保存清单。
-- [ ] 检索：每题一次 BM25，保存段落 ID、标题、正文/引用、分数与原始排名；正式索引可缓存 top-64，G0-only 旧索引允许仅缓存 top-8 并注明限制。避免旧流程每个 k 重检索。
-- [ ] 上下文：构造 4 个独特排列，内容/身份集合不变、seed 可复现；两个 Reader 共享。同一 prompt 不额外暴露原始 rank 作为顺序提示（如旧代码带 rank，先核实并明确处理）。
-- [ ] 生成：离线 vLLM 批量调用（如果现有环境有兼容方式，可复用，记录差异）；保存实际输入、输出、配置和运行状态。分开记录生成时间与检索耗时；batch 场景明确延迟测量口径。实现断点恢复和唯一键校验。
-- [ ] 评价：固定答案行提取与归一化 Acc，辅助 EM/F1；复用旧 evaluator 前核对其是否与 v2 口径一致。实现逐题 flip 和汇总。
-- [ ] 测试：采样唯一性、相同检索集合、四种排序互异且跨模型一致、答案提取、翻转率（如 `[1,0,1,0]` 为 1、`[1,1,1,1]` 为 0）、失败状态、恢复去重与配置不匹配拒绝恢复。
+- [x] 实现独立的单步 Pipeline 和服务薄适配器。
+- [x] 统一问题记录并按固定 seed 不放回采样，保存来源和清单。
+- [x] 按题缓存一次有效 BM25 top-8，保留段落 ID、标题、正文、分数与 ES 原始返回排名。
+- [x] 构造原序及三种互异排列，两 Reader 共享。Prompt 只显示段落在当前输入中的位置。
+- [x] 通过 OpenAI 兼容 completions 向 A800 提交本机按 chat template 分词得到的 token ID。逐请求记录配置、输入、输出和状态，分开记录检索与生成耗时，支持批量、增量落盘和按键恢复。正式生成方式在相应阶段确认。
+- [x] 实现最终答案行提取、归一化子串 Acc、辅助 EM/F1、逐题翻转和分母汇总。
+- [x] 用 CPU 和模拟响应验证采样、前缀、排列、跨模型一致性、评分、翻转、失败、token 计数及恢复。
 
 验收：脚本和最小测试可运行，参数可配置，产物可审计。此处不实现稳健标签、有序路由、DARS、conformal 或 G2 全量生成。
 
