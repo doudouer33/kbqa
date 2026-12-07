@@ -53,14 +53,14 @@ export CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1
 
 ### P2 provisional Smoke Test 入口
 
-P2 获批并核实 ES 和两个 Reader 后，在上面的本机 CPU 环境执行。填写 `G0_ES_URL`、`G0_ES_INDEX_UUID`、`G0_14B_URL`，以及能识别实际运行实例、checkpoint 和引擎配置的 `G0_7B_RELEASE`、`G0_14B_RELEASE`。P0 记录的 ES UUID 和 7B 地址可供核对，7B 默认使用已有本机转发。若服务公布的模型 ID 不同，传对应的 `--model-7b` 或 `--model-14b`。
+P2 服务就绪后，在上面的本机 CPU 环境执行。ES、NAS 和 A800 资源及启动步骤见 [P2 操作清单](P2_RUNBOOK.md)。填写 `G0_ES_URL`、`G0_ES_INDEX_UUID`、`G0_14B_URL`，以及能识别实际运行实例、checkpoint 和引擎配置的 `G0_7B_RELEASE`、`G0_14B_RELEASE`。7B 默认使用已有本机转发。若服务公布的模型 ID 不同，传对应的 `--model-7b` 或 `--model-14b`。
 
 ```sh
 g0_smoke() {
   "$tokenes_python" -m tokenes_r.g0 run \
     --train-file raw_data/hotpotqa/hotpot_train_v1.1.json --sample-size 5 \
     --output tokenes_r/cache/g0/p2-smoke-001 \
-    --es-url "${G0_ES_URL:?}" --index hotpotqa --index-uuid "${G0_ES_INDEX_UUID:?}" \
+    --es-url "${G0_ES_URL:?}" --index hotpotqa --index-uuid="${G0_ES_INDEX_UUID:?}" \
     --url-7b "${G0_7B_URL:-http://127.0.0.1:18000/v1}" --release-7b "${G0_7B_RELEASE:?}" \
     --tokenizer-7b /media/hnu/LLM/qwen2.5-7B-Instruct \
     --url-14b "${G0_14B_URL:?}" --release-14b "${G0_14B_RELEASE:?}" \
@@ -104,4 +104,4 @@ E1 保留八类标签策略，包括同观测 DARS 式。E2 比较固定 k/上�
 
 ## 当前状态
 
-P0 盘点与 P1 实现、CPU 验证已完成。P2 实际 Smoke Test、provisional G0 和正式 G0 尚未运行。环境、验证记录和待核实事项见 PROGRESS.md。
+P0 盘点、P1 实现与 CPU 验证、P2 服务和资源复查已完成。P2 的 ES 与 14B 资源操作待确认。P2 实际生成、provisional G0 和正式 G0 尚未运行。最新环境与交接见 PROGRESS.md。

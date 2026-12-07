@@ -1,20 +1,20 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-07（完成 G0 / P1 代码和 CPU 验证）
+最后更新：2026-12-07（完成 G0 / P2 服务与资源复查，待资源操作确认）
 
 ## 1. 当前状态
 
-- 当前阶段：G0 / P1 已完成。P2 实际 Smoke Test 待授权和环境确认。
+- 当前阶段：G0 / P2 已获准，已完成只读复查及部署准备。ES 副本和服务、14B 迁移、GPU 分配及 14B 启动等待专项确认。
 - 科学依据：TokenES-R_v2_正式实验方案.md，2026-12-05 版，2026-12-07 已同步工程与实验边界。
 - 当前目标：验证固定 top-8 段落顺序变化对 Qwen2.5-14B/7B 在 HotpotQA 训练题上的正确性影响。
-- 实验状态：实际 G0 未运行，gate 不可判定。P0 核实了 7B 转发和本机 14B 权重，A800 14B 部署、可用的 ES 接口和正式 Pyserini 索引仍待就绪。
+- 实验状态：P2 实际生成 0/40，重复诊断 0/2。现有 7B 端点复查通过，旧 ES 和 A800 14B 待就绪。实际 G0 未运行，gate 不可判定。
 - 已完成：独立的 G0 预试 CLI、数据与排列、薄适配器、增量 journal、评分及统计。P1 的 HTTP 测试仅连接本机临时模拟服务，使用合成题和合成响应。
 
 | 项目 | 状态 |
 | --- | --- |
 | P0：环境及旧代码摸底 | DONE |
 | P1：G0 最小闭环实现 | DONE |
-| P2：Smoke test | NOT_STARTED |
+| P2：Smoke test | PRECHECK_DONE / WAITING_RESOURCE_APPROVAL |
 | P3：G0 正式运行 | NOT_STARTED |
 | G0 / G0′ / G1 | NOT_RUN |
 | G2-A / G2-B / G2-C | NOT_RUN |
@@ -67,7 +67,7 @@
 
 ## 4. 阻塞与交接
 
-- **真实 Smoke Test 前提。** 按 P0 快照，本机旧 ES 当时未监听。需确认服务所有者和隔离方案，并用训练题验证单次查询。7B 使用现有 A800 服务并复查身份与 token IDs 接口。14B 在 A800 上待独立部署，需确认 checkpoint 来源及存储路径、分配的 GPU、服务端口和转发。P1 未变更这些资源。
+- **真实 Smoke Test 前提。** 等待用户确认旧 ES 离线复制窗口和私有实例、NAS 至少 35 GiB 可用配额和迁移许可，以及独立 14B 实例的 GPU 分配和共享窗口。候选 GPU 2 已有任务，部署前复查至少 55,000 MiB 空闲。真实命令见 [P2_RUNBOOK.md](P2_RUNBOOK.md)。
 - **P2 建议。** 使用 README 的 5 题命令，预期 5 次有效检索、20 种题目与顺序组合、每 Reader 20 条有效观测。核对共享上下文、唯一键、末行、引擎 usage、耗时和一轮无新增请求的恢复。额外重复两 Reader 的同一条已记录输入，将诊断记录放在主观测之外。之后冻结 Prompt、解码和格式失败口径。正式 G0 另需正式索引、生成方式及 10% 门槛确认。
 - **可直接复查的命令。** 以下从本机仓库根执行。完整测试和 P2 启动命令见 README。
 
@@ -77,6 +77,18 @@ git status --short --branch
 curl --noproxy '*' --fail --silent --show-error --max-time 5 http://127.0.0.1:18000/v1/models
 ssh -S none -o BatchMode=yes -o ClearAllForwardings=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=8 a800 nvidia-smi
 ```
+
+### P2 资源复查（2026-12-07）
+
+| 项目 | 已复查状态 |
+| --- | --- |
+| 旧 HotpotQA ES | 7.10.2，自带 Java 15.0.1。Lucene 只读打开目标分片 `segments_9`，5,233,329 条有效文档，具有 `id`、`title`、`paragraph_text` 字段。原配置无活动自定义项。旧端口 9200/9300、候选 19220/19320 未监听，`fuser` 未发现原 node.lock 使用者。 |
+| 本机隔离资源 | XFS `reflink=0`，盘点可用 108,637,990,912 字节（101.2 GiB）；完整节点数据 16,993,234,944 字节（15.8 GiB），HotpotQA 索引 2.2 GiB。内存 available 488 GiB，`vm.max_map_count=1048576`、文件描述符限制 1048576。拟限速全量复制到忽略目录 `tokenes_r/cache/p2-es-001`，2 GiB JVM heap，HTTP/transport 分别绑定本机 19220/19320。 |
+| 现有 A800 7B | `127.0.0.1:18000` 现有转发，`/health`、`/version`、`/v1/models` 均 HTTP 200。模型 `Qwen2.5-7B-Instruct`、vLLM 0.6.1.post1、32768 上下文。OpenAPI 的 completions 接受整数 token ID；`/tokenize` 的 20 个 ID 与本机逐个一致。现有进程使用 GPU 3，服务指标显示前缀缓存关闭、显存利用率配置 0.90。 |
+| 14B checkpoint 与 NAS | 本机源目录有 18 个常规文件，总 29,551,687,354 字节，分片索引引用的 8 个 BF16 文件俱全，分片本体 27.5 GiB。远端 `/nas/luoyichen/llm_model` 和 `vllm-deploy` 的当前账号权限检查通过，未见 14B 文件或本轮目标。NAS 全局 `df` 显示约 10 PiB available，overlay 仅 2.7 GiB。系统未找到 `quota`；NAS 路径配额待确认。 |
+| A800 显存与部署 | 四卡均有进程。GPU 0/1/2/3 分别空闲 35,062 / 56,042 / 63,595 / 1,936 MiB。GPU 2 有一个使用约 17.2 GiB 的进程。候选 14B 为 GPU 2、TP=1、BF16、32768 上下文、最多 4 个调度序列、0.60 显存预算（约 47.6 GiB）。远端 8003、本机 18001 未监听。已只读核对安装的 vLLM 支持部署参数，实际服务初始化仍待运行验证。 |
+
+P2 样本按 qid 排序后用 seed 42 采 5 条。实际清单位于 `/tmp/tokenes-r-p2-audit.D1rVbH/sample-5.json`。按清单顺序的 qid 为 `5ae4ddfc55429960a22e0202`、`5a7cbd8c554299683c1c635e`、`5a73cc7c55429908901be339`、`5a8dc242554299653c1aa154`、`5a8ad35d55429950cd6afba1`。源 SHA-256 与 P0 一致。
 
 ## 5. 实验记录（当前无结果）
 
@@ -135,6 +147,14 @@ G0 结论：未执行，不可判定。历史 7B 实验的相邻 k 翻转数据�
 - 以同一解释器执行 `-m tokenes_r.g0 sample --train-file raw_data/hotpotqa/hotpot_train_v1.1.json --sample-size 200`，退出 0。读取 90,447 条训练记录，样本 200 个唯一 qid，无空归一化 gold，源哈希与 P0 一致。清单输出 `/tmp/tokenes-r-p1-audit.iqpIFP/sample-200.json`，用于核对采样实现。
 - 以同一解释器在 `CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 PYTHONPATH=/tmp/tokenes-r-p1-deps.s6ohAo` 下执行 `/tmp/tokenes-r-p1-final.puzd6Y/mock_http.py`，退出 0。脚本用两道合成题、两套本地 tokenizer 和临时回环 HTTP 服务执行 CLI。检索 2 次，原序与扰动共 8 种上下文，两个模拟 Reader 各 8 条观测且输入 token 计数全匹配。同配置恢复退出 0、无新增请求，修改顺序种子恢复按预期退出 1。汇总位于 `/tmp/tokenes-r-p1-final.puzd6Y/mock-run/summary.json`。这些数字仅是接口测试结果。
 - `git check-ignore -v tokenes_r/cache/g0/p2-smoke-001/run.sqlite3` 退出 0。P1 没有访问实际 ES 或 Reader 服务、占用 GPU、迁移权重或启动正式实验。下一步为第 4 节的 P2 环境核实和 README 的 `g0_smoke` 命令。
+
+### 2026-12-07 — P2 只读复查与部署准备
+
+- `ss -ltnp`、`du -sB1`、`df`、`xfs_info`、`lslocks`、bundled Java 启动的 P0 `ReadIndex.java` 均完成。原 node.lock 的 `fuser` 退出 1，符合没有发现使用者的预期。ES 尚未启动。
+- 经 `ssh -S none -o BatchMode=yes -o ClearAllForwardings=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=8 a800` 读取 NAS 目录、vLLM 环境、进程、端口和 `nvidia-smi`，检查退出 0。通过现有 7B 转发的只读接口和合成消息 `/tokenize` 检查均退出 0。
+- `python -m tokenes_r.g0 sample --train-file raw_data/hotpotqa/hotpot_train_v1.1.json --sample-size 5` 退出 0。用 `bash -n` 检查 P2 操作清单和 README shell 片段，均通过。在 `/tmp` 用合成文件验证 `rsync --dry-run` 参数，退出 0。实际 HotpotQA UUID 以连字符开头，README 改为 `--index-uuid="${G0_ES_INDEX_UUID:?}"`，已验证 argparse 解析。
+- 以 GPU 屏蔽环境复跑 `python -m unittest discover -s tokenes_r/tests -v`，10 项通过，退出 0。`git diff --check -- tokenes_r` 退出 0。确认 ES 副本和 Smoke 产物路径都命中 Git 的 `cache/` 忽略规则。
+- 未复制索引、写入远端 NAS、启动服务、分配 GPU 或发送生成请求。待专项确认后依次执行 [P2_RUNBOOK.md](P2_RUNBOOK.md) 的资源步骤和 5 题 Smoke。40 条主观测与两次同输入诊断分别记录，正式 G0 的配置建议待实测。
 
 ### 后续会话记录模板
 
