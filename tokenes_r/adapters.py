@@ -11,11 +11,12 @@ from .evaluate import ANSWER_PREFIX, extract_answer, score
 
 CORPUS = "HotpotQA Wikipedia abstracts (enwiki-20171001)"
 ES_QUERY = dict(field="paragraph_text", type="match", sort="_score (Elasticsearch default)")
-PROMPT_VERSION = "g0-en-v3-final-line"
+PROMPT_VERSION = "g0-en-v4-two-lines"
 SYSTEM_PROMPT = (
-    "Answer the question using the provided passages. Give brief reasoning, then write "
-    f"the answer alone on the last line in this exact format: {ANSWER_PREFIX} <answer>\n"
-    "Start the final answer on a new line after the reasoning, and stop immediately after the answer."
+    "Answer the question using the provided passages. Write exactly two lines in this order:\n"
+    "Reasoning: <one brief sentence>\n"
+    f"{ANSWER_PREFIX} <answer>\n"
+    "Replace the placeholders. Start each label on its own line and stop after the answer."
 )
 DECODING = dict(temperature=0, top_p=1, n=1, stream=False)
 

@@ -110,4 +110,4 @@ E1 保留八类标签策略，包括同观测 DARS 式。E2 比较固定 k/上�
 
 ## 当前状态
 
-P0 盘点与 P1 CPU 验证已完成。P2 的末行 Prompt 复验 `p2-smoke-prompt-004` 已通过 7B 阶段，14B 待 GPU 3 切换窗口。最新结果、审计位置和恢复命令见 [PROGRESS.md](PROGRESS.md)。
+P0 盘点与 P1 CPU 验证已完成。P2 的单句追加版 14B 仍有同行格式错误。新两行模板复验 `p2-smoke-prompt-005` 已通过 7B 阶段，14B 待下一次 GPU 3 切换窗口。最新结果、审计位置和恢复命令见 [PROGRESS.md](PROGRESS.md)。
