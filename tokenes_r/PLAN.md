@@ -63,7 +63,7 @@
 
 ### P3. G0 预试与正式复核
 
-本轮用户批准 200 题旧索引预试。冻结评分见 [P3_PROTOCOL.md](P3_PROTOCOL.md)，执行结果标记 provisional。
+用户批准的 200 题旧索引预试已完成。冻结评分见 [P3_PROTOCOL.md](P3_PROTOCOL.md)，provisional 结果见 [PROGRESS.md](PROGRESS.md)。下方保留统一语料正式复核的验收项。
 
 - [ ] 确认 200 题清单、正式/预试语料身份、阈值、prompt、解码和输出路径。正式门槛及 GPU 使用按用户/师兄的确认执行。
 - [ ] 两个 Reader 各执行 800 次观测，补齐缺失、检查唯一键与输入匹配；不可混合不同 run 配置。

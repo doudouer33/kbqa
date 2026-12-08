@@ -1,13 +1,13 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-08（P3 provisional 预试冻结与启动前核验）
+最后更新：2026-12-08（P3 200 题 provisional 预试完成，共享 7B 已恢复）
 
 ## 1. 当前状态
 
-- 当前阶段：P2 provisional 的 V4 两行模板获用户验收。P3 仅执行旧索引 200 题预试，评分已冻结，先运行 7B。
+- 当前阶段：P3 旧索引预试已完成，两个 Reader 各有 800 条可评分观测和 200 道完整题。14B 翻转 33/200，达到 20 道的预试核查线。
 - 科学依据：TokenES-R_v2_正式实验方案.md，2026-12-05 版，2026-12-07 已同步工程与实验边界。
 - 当前目标：验证固定 top-8 段落顺序变化对 Qwen2.5-14B/7B 在 HotpotQA 训练题上的正确性影响。
-- 实验状态：`p2-smoke-prompt-005` 严格有效观测 40/40、同输入诊断 2/2，复用 5/5 条检索。宽松诊断也是 40/40，逐条提取答案一致。共享 7B 已恢复，正式 G0 尚未运行。
+- 实验状态：`p3-provisional-001` 逐条复算通过，200 道题各检索一次。共享 7B 已恢复，正式 G0 留待统一语料复核。
 - 已完成：独立的 G0 预试 CLI、数据与排列、薄适配器、增量 journal、评分及统计。P1 的 HTTP 测试仅连接本机临时模拟服务，使用合成题和合成响应。
 
 | 项目 | 状态 |
@@ -15,7 +15,7 @@
 | P0：环境及旧代码摸底 | DONE |
 | P1：G0 最小闭环实现 | DONE |
 | P2：Smoke test | PROMPT_V4_PASS / 7B_RESTORED |
-| P3：G0 provisional 预试 | PRE_RUN |
+| P3：G0 provisional 预试 | COMPLETE / 7B_RESTORED |
 | G0 / G0′ / G1 | NOT_RUN |
 | G2-A / G2-B / G2-C | NOT_RUN |
 | 全量实验 | NOT_AUTHORIZED |
@@ -297,7 +297,7 @@ export G0_14B_RELEASE=qwen25-14b-p2-sha256:8db24b1e790d1fbce245500480bce7515ad65
 - GPU 3 保护命令总耗时 161.08 秒，退出 0。NAS 005 中的 14B vLLM 0.6.1.post1 实测前缀缓存关闭，31 个合成分词 ID 与本机一致。14B PID `2843999` 和专用 18001 转发已退出。共享 7B 以原配置恢复为 PID `2844493`，健康检查、模型 ID、版本和本机分词对照通过。
 - 原始输出、正式评分和诊断请求/响应位于 `tokenes_r/cache/g0/p2-smoke-prompt-005/`。独立验收、`compare-answer-parsers.py`、`answer-parser-diagnostic.json`、恢复与服务核验日志位于 `tokenes_r/cache/p2-prompt-005/`。宽松解析的 7 项本地用例通过，覆盖独立行、同行、非末行、重复、缺少和空标记。
 
-### P3 已验收配置与待确认项
+### P2 会话结束时的 P3 交接设置
 
 P2 已验收的配置为 `g0-en-v4-two-lines`、k=8、order 0 为原序，seed 42 另取三种不同排列。14B 保持 NAS 私有目录、BF16、TP=1、eager、32768 上下文及关闭前缀缓存。客户端并发 1、超时 90 秒、temperature 0、top_p 1、max_tokens 256、n=1。代码按现行严格协议评分，格式失败单列，四次均可评分的题才进入翻转分母。最终跨 run 评分协议待用户确认。
 
@@ -317,6 +317,36 @@ bash tokenes_r/cache/p2-prompt-005/observe.command.sh --sample-size 200 --output
 - 用户确认 P2 全部通过验收，批准旧索引上的 200 题预试，随后授权 7B 完成后切换 GPU 3。V4 Prompt 与 P2 实测解码、模型和部署保持原样。按 P3_PROTOCOL.md 将正常结束但无法提取答案计为答错，API 和引擎故障独立补跑。
 - 复用 `tokenes_r/cache/p2-es-001` 原私有数据和配置，启动 loopback 19220/19320，未复制索引。实测 `hotpotqa` UUID `-haaVa3LTPuOLKELkUdPgQ`、5,233,329 篇，健康检查及原索引身份通过。预检原始结果位于 `tokenes_r/cache/p3-provisional-001-audit/`。
 - 运行目录为 `tokenes_r/cache/g0/p3-provisional-001/`。从仓库根执行 `bash tokenes_r/cache/p3-provisional-001-audit/observe.command.sh --only-reader 7b`。14B 在 7B 完成后用同配置与同目录恢复生成。
+
+### 2026-12-08 — P3 检索及 7B 启动
+
+- 评分与编排由 `f734f564e1d54dcb05c59cbbf9d0af3f40c6e595` 冻结，已推送并核对 `origin/main`。CPU 测试 12 项通过。200 题固定清单 SHA-256 为 `8d55fa8d36f83c4befbe85bc0c5c8ae8d44457195c7de8591572cd1c7d77313f`。
+- 首次恢复 ES 的 daemon 在启动命令结束后退出，7B 首次启动在索引连接检查处退出 1，SQLite 无检索或生成尝试。保持隔离 ES 前台会话后复核 UUID、文档数、健康，随后执行 `bash tokenes_r/cache/p3-provisional-001-audit/observe.command.sh --resume --only-reader 7b`。200 道题各有一条有效检索，开始 7B 生成，调用端并发 1。
+- 7B 开跑前 `/metrics` 验证前缀缓存关闭，模型、vLLM 版本和合成 tokenizer ID 比对通过。14B NAS 的 18 个权重及配置文件复核 SHA-256 全部通过，原 P2 NAS wrapper 哈希一致，无 GPU 的异常转储预检通过。暂未切换 GPU。
+
+### 2026-12-08 — P3 7B 完成并切换 14B
+
+- `7b-resumed-main.log` 记录主命令 783.20 秒、退出 0。7B 有 800/800 条可评分观测，200/200 道完整题，原序 98/200、扰动 275/600、翻转 38/200。格式、截断和基础设施失败均为 0。活跃请求 744.91 秒，输入 605,216、输出 37,144 token。7B 逐条审计退出 0，同配置恢复前后 SQLite SHA-256 一致。
+- ES 主分片查询计数 1→201，与 200 条 SQLite 检索证据吻合。P3 的检索身份、排列算法与 seed、两端 Reader 配置、解码和 V4 Prompt 与 P2 逐项一致。
+- 根据 7B 实测活跃请求的 744.91 秒，结合 P2 的 14B/7B 耗时比 1.5008 和 P2 14B 绝对速率，保守估计 14B 活跃请求 1,184.69 秒。加入 30% 速率波动与补跑余量和 300 秒启动及核验，向上取整到 5 分钟，设置 A800 自动恢复倒计时 2,100 秒。计算记录为 `window-plan.json`。
+- 2026-12-08 16:05:32（UTC+8）启动保护窗口并暂停共享 7B。14B 在同一 GPU 3 的独立 NAS 运行目录启动，远端 8003 与本机专用 18001 均通过私有回环监听。通过健康、vLLM 版本、模型 ID、32768 上下文、关闭前缀缓存和 31 个合成分词 ID 的检查。
+
+### 2026-12-08 — P3 provisional 完成
+
+- 运行 ID `p3-provisional-001`，配置指纹 `b5120bb667453b834310f01f269a0ea0468e18d182d7d0702244784669a482fd`，运行代码 `f734f564e1d54dcb05c59cbbf9d0af3f40c6e595`。ES 主分片查询计数在 7B 后及 14B 后均为 201，基线为 1，等于本轮一次/题的 200 次检索。同题同序的 800 对跨 Reader 输入 messages 和 token ID 逐项一致。
+- 14B 主命令 1,335.59 秒、保护命令 1,450.87 秒，均退出 0。实际 14B 活跃请求 1,314.90 秒。远端保护脚本在 16:28:30（UTC+8）触发正常收尾，释放 14B PID 2848640，原配置恢复 7B PID 2852911。共享 7B 健康、模型、前缀缓存关闭和 31 个分词 ID 均复核通过。专用 18001 转发关闭，ES 副本仍可查询。
+- 两端各 800 次生成尝试、800 条可评分观测、200 道完整题，1,600 条输入计数均和引擎一致。7B 格式错误 0/800。14B 格式错误 1/800（0.125%），按冻结规则记错。两端 API/引擎失败、截断、缺失和补跑均为 0。完成态恢复命令均退出 0，SQLite SHA-256 不变。逐条审计和 SQLite 完整性检查退出 0。
+
+| Reader | 总体 Acc / EM / F1 | 原序 Acc | 扰动 Acc | 逐题翻转（95% Wilson） | 输入 / 输出 token | 请求/秒 | 输出 token/秒 |
+| --- | --- | --- | --- | --- | --- | ---: | ---: |
+| 7B | 46.62% / 37.62% / 44.20% | 98/200（49.00%） | 275/600（45.83%） | 38/200（19.00%，14.17%–25.00%） | 605,216 / 37,144 | 1.074 | 49.86 |
+| 14B | 51.00% / 38.75% / 45.24% | 104/200（52.00%） | 304/600（50.67%） | 33/200（16.50%，12.00%–22.27%） | 605,216 / 43,440 | 0.608 | 33.04 |
+
+- 原序至扰动的错→对、对→错分别为 7B 22、41 条及 14B 23、31 条。合计 1,210,432 输入 token、80,584 输出 token。主请求 P95 分别为 1.288 和 2.560 秒。
+- 本轮用 2017 HotpotQA 索引检验 20 道翻转数字条件。结果始终标为 provisional，正式 G0 仍待统一语料复核。
+- 完整报告为 `tokenes_r/cache/g0/p3-provisional-001/report.md`，逐题翻转在 `tokenes_r/cache/g0/p3-provisional-001/per_question.jsonl`，逐观测与历史尝试在 `predictions.jsonl` 和 `run.sqlite3`。质量 bootstrap 区间和全部成本见 `audit.json`。固定清单、执行命令、ES 查询计数和服务恢复日志见 `tokenes_r/cache/p3-provisional-001-audit/`。
+- 本机归档为 `tokenes_r/cache/p3-provisional-001-audit.tar.gz`，SHA-256 复核通过。自动审批因归档包含原始响应而拒绝额外复制到 NAS，完整原始数据与审计记录保存在本机归档和运行目录。
+- 可直接复查：`PYTHONPATH=/tmp/tokenes-r-p1-deps.s6ohAo /media/data/conda/dengxin/vllm/bin/python -m tokenes_r.ops.audit_p3 tokenes_r/cache/g0/p3-provisional-001 --sample tokenes_r/cache/p3-provisional-001-audit/fixed-sample.json --p2-manifest tokenes_r/cache/p3-provisional-001-audit/p2-reference-manifest.json --output tokenes_r/cache/g0/p3-provisional-001/audit.json`。
 
 ### 后续会话记录模板
 
