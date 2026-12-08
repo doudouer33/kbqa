@@ -1,20 +1,20 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-08（NAS 重试 14B 正常生成，5 条格式失败，原 7B 已恢复）
+最后更新：2026-12-08（最小 Prompt 修订的 7B 复验通过，待 GPU 3 切换窗口）
 
 ## 1. 当前状态
 
-- 当前阶段：P2 provisional Smoke Test 的 NAS 隔离重试已完成。14B 的 20 个请求都正常完成，15 条符合末行格式。GPU 3 已恢复为原共享 7B 服务。
+- 当前阶段：P2 provisional 的 Prompt 复验。最小修订版 `g0-en-v3-final-line` 的 7B 已通过，等待获准暂停 GPU 3 上的共享 7B，随后用原 NAS 隔离配置复验 14B。
 - 科学依据：TokenES-R_v2_正式实验方案.md，2026-12-05 版，2026-12-07 已同步工程与实验边界。
 - 当前目标：验证固定 top-8 段落顺序变化对 Qwen2.5-14B/7B 在 HotpotQA 训练题上的正确性影响。
-- 实验状态：NAS 重试有效主观测 35/40、同输入诊断 2/2、有效检索 5/5。两模型的 40 次主请求均保存可核实的 token 计数。5 条 14B 格式失败，P2 验收仍未通过。正式 G0 尚未运行。
+- 实验状态：最新 run `p2-smoke-prompt-004` 有效观测 20/40、同输入诊断 1/2，复用 5/5 条有效检索。14B 新 Prompt 待验证。正式 G0 尚未运行。
 - 已完成：独立的 G0 预试 CLI、数据与排列、薄适配器、增量 journal、评分及统计。P1 的 HTTP 测试仅连接本机临时模拟服务，使用合成题和合成响应。
 
 | 项目 | 状态 |
 | --- | --- |
 | P0：环境及旧代码摸底 | DONE |
 | P1：G0 最小闭环实现 | DONE |
-| P2：Smoke test | NAS_RETRY_NOT_PASSED / 14B_FORMAT_ERROR / 7B_RESTORED |
+| P2：Smoke test | PROMPT_V3_7B_PASS / WAITING_GPU3_SWITCH |
 | P3：G0 正式运行 | NOT_STARTED |
 | G0 / G0′ / G1 | NOT_RUN |
 | G2-A / G2-B / G2-C | NOT_RUN |
@@ -67,7 +67,7 @@
 
 ## 4. 阻塞与交接
 
-- **P2 续跑。** 隔离 ES、NAS 权重和原 7B 均可用。NAS 隔离且关闭前缀缓存的 14B 已通过服务生成与恢复检查。下一轮先验证两个 Reader 都能遵守独立末行格式，再冻结新配置。保留现有两轮审计和本轮候选参数，同配置恢复会复用已写入的终态记录。[P2_RUNBOOK.md](P2_RUNBOOK.md)
+- **P2 续跑。** `p2-smoke-prompt-004` 7B 已通过。NAS 003 专用目录已通过故障转储位置、临时路径和 7B 空队列预检。按既有规则确认本轮 GPU 3 停机窗口后，从仓库根运行 `bash tokenes_r/cache/p2-prompt-004/observe-14b-with-restore.command.sh`。该命令使用已有 15 分钟保护和 7B 恢复检查。复验复用缓存，隔离 ES 当前离线，下一次确需检索时再复核服务。[P2_RUNBOOK.md](P2_RUNBOOK.md)
 - **P2 建议。** 在同一目录先用 `--only-reader 7b`，获准切换并核实 14B 后用 `--resume --only-reader 14b`。预期 5 次有效检索、20 种题目与顺序组合、每 Reader 20 条有效观测。核对共享上下文、唯一键、末行、引擎 usage、耗时及恢复去重。每个 Reader 在线时各复测一条原序输入，诊断单列。之后冻结 Prompt、解码和格式失败口径。正式 G0 另需正式索引、生成方式及 10% 门槛确认。
 - **可直接复查的命令。** 以下从本机仓库根执行。完整测试和 P2 启动命令见 README。
 
@@ -261,6 +261,28 @@ export G0_14B_RELEASE=qwen25-14b-p2-sha256:8db24b1e790d1fbce245500480bce7515ad65
 - 14B 同输入诊断单列保存，耗时 3.148 秒，799 输入和 125 输出 token。原始响应全文、最终答案、评分、token 数和完成原因均与对应主观测一致。诊断总数 2/2（7B 复用首轮诊断），主观测 35/40 有效。P2 因 5 条格式失败仍未通过，200 题 G0、G1 和 G2 未启动。
 - A800 保护脚本正常停止 14B，并按原配置恢复 `qwen25-8002`，新 PID `2776323`。远端 8002、本机 18000 均验证可用，版本、模型和分词结果与切换前一致。本轮 18001 转发和专用 SSH 已关闭。A800 容器盘恢复后实测仍可用 4,722,978,816 字节，14B 实际运行未产生额外异常转储。
 - 两轮工作站运行记录和日志归档到 `/nas/luoyichen/vllm-deploy/tokenes-r-p2-14b-002/client-audit/`，校验两轮 SQLite、重试汇总、独立审计、恢复日志和首轮故障日志共 6 个关键文件。14B 原生服务日志和 7B 恢复日志也保存在 NAS。验收摘要位于 `tokenes_r/cache/g0/p2-smoke-nas-002/summary.json`，本机复核目录为 `tokenes_r/cache/p2-nas-retry-002/`。
+
+### 2026-12-08 — 开始最终答案格式复验
+
+- 用户要求单独开 `p2-smoke-prompt-003`，从 `p2-smoke-nas-002` 只复用固定 5 题、有效检索和段落排列。两 Reader 重新生成，按既有规则使用 GPU 3 切换保护，14B 使用 NAS 隔离且继续关闭前缀缓存。本轮 200 题 G0 不启动。
+- 5 条旧 14B 格式失败均正常 `stop`，各为 33–61 个输出 token。`5a7cbd8c554299683c1c635e` 的 order 0、2、3 以及 `5a8dc242554299653c1aa154` 的 order 0、3 都把 `Final answer:` 接在推理句末。旧 Prompt 把格式模板作为行内示例。新共享 Prompt `g0-en-v2-final-line` 明示另起一行，将格式模板单独展示并要求它是最后一行。提取和评分口径保持原样。
+- `p2-smoke-prompt-003` 的 v2 Prompt 7B 主命令退出 2，20 个请求均正常结束并匹配 token，10 条有效。7 条把答案标记放在解释前面，3 条未给标记。保留本轮结果，未送 14B。回到旧 Prompt 完整句式，只追加要求推理之后换行且在答案后停止，记为 `g0-en-v3-final-line`，独立运行 `p2-smoke-prompt-004`。
+- 新 run 配置指纹 `12cc8035240a835639602a1491a3e1485954140686628752cfd76b3a5626c19b`。与 `p2-smoke-nas-002` 对比，配置只变更 Prompt 和源码指纹。同样的 5 题、5 个完整检索和 20 个排列均已逐项核对，预测及诊断均重新生成。前两轮 P2 的 24 个文件 SHA-256 保持一致。11 项 CPU 测试通过，运行前的 shell 语法与 Git diff 检查通过。
+- `bash tokenes_r/cache/p2-prompt-004/observe.command.sh --resume --only-reader 7b` 退出 0，20/20 条有效，全部正常 `stop`、输入计数匹配、无截断。独立复算 Acc/EM/F1 分别为 0.60/0.60/0.70，完整题 5/5，翻转 2/5。主命令 37.98 秒，活跃请求 27.354 秒，约 0.731 请求/秒，输出 1,675 token。同命令恢复退出 0，SQLite SHA-256 一致。同输入诊断退出 0，818/118 输入/输出 token，响应全文、答案、评分和 token 数均一致。证据位于 `tokenes_r/cache/p2-prompt-004/`。
+- 复验前 ES 19220 探针返回连接拒绝（curl 退出 7）；两次主运行使用缓存，最新 SQLite 仍恰有 5 条导入检索。A800 仅创建本轮私有 NAS 路径和测试转储，包装器哈希校验、CPU 隔离探针及 GPU 3 切换脚本的 `--check` 均通过。14B 未启动，共享 7B 仍在线。
+
+### P3 预试候选与执行命令
+
+待本次 14B 复验通过后冻结。候选为 `g0-en-v3-final-line`、原始 HotpotQA train 按 qid 排序以 seed 42 抽 200 题、k=8、order 0 为原序，seed 42 另取三种不同排列。按部署阶段依次运行 7B 与 14B，14B 保持 NAS 私有目录、BF16、TP=1、eager、32768 上下文及关闭前缀缓存。客户端并发 1、超时 90 秒、temperature 0、top_p 1、max_tokens 256、n=1。仍只为唯一合法末行评分，失败单列，全部四次可评分的题才计入翻转分母。
+
+以下旧语料预试命令保留独立 run，需要先恢复隔离 ES 并核对 UUID，确认 GPU 3 的实际批量切换窗口。P2 的 15 分钟自动恢复窗口用于五题 smoke，P3 按实测耗时另行确认窗口。正式 G0 的 Wikipedia 20231101.en/Pyserini 后端须就绪才能提供正式运行命令，旧语料预试不用于正式 Go/No-Go。本次未执行以下命令。
+
+```sh
+p3_run=tokenes_r/cache/g0/p3-provisional-001
+bash tokenes_r/cache/p2-prompt-004/observe.command.sh --sample-size 200 --output "$p3_run" --only-reader 7b
+# 在获准的 P3 窗口切到同配置 14B 后
+bash tokenes_r/cache/p2-prompt-004/observe.command.sh --sample-size 200 --output "$p3_run" --resume --only-reader 14b
+```
 
 ### 后续会话记录模板
 
