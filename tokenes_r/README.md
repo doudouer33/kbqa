@@ -9,7 +9,7 @@ TokenES-R：检索预算路由的稳健监督实验（v2）。在 `kbqa/` 仓库
 - 预算：`0, 1, 2, 4, 8, 16, 32, 64`。
 - 主 Reader：Qwen2.5-14B-Instruct，温度 0；7B 作 G0 对照及 E4 泛化。
 - 正式语料：Wikipedia `20231101.en`，约 100 词分段，Pyserini BM25。
-- 数据集：NQ、TriviaQA、HotpotQA、MuSiQue、FRAMES。按正式方案分层、隔离训练/试点/测试；FRAMES 划分来源仍需核实。
+- 数据集：NQ、TriviaQA、HotpotQA、MuSiQue、FRAMES。FRAMES 使用用户批准的 [项目内划分](frames_split_v1.json)，其余数据按正式方案隔离训练、试点和测试。
 - 主评价：正确率–实际输入 token 曲线；EM/F1、输出 token、延迟另报。
 
 ## 文档入口
@@ -17,8 +17,11 @@ TokenES-R：检索预算路由的稳健监督实验（v2）。在 `kbqa/` 仓库
 | 文件 | 用途 |
 | --- | --- |
 | `AGENTS.md` | Agent 长期开发规则与科研不变量 |
-| `PLAN.md` | 当前 G0 实施步骤、验收、后续 gate |
+| `PLAN.md` | 前置检查的实施步骤、验收和后续 gate |
+| `P2_RUNBOOK.md` | P2 预试环境和双 Reader 操作命令 |
 | `P3_PROTOCOL.md` | 200 题 provisional 预试冻结设置和评分 |
+| [FRAMES_RUNBOOK.md](FRAMES_RUNBOOK.md) | FRAMES 样本划分、标注解析和 G0′ 复核命令 |
+| [G1_RUNBOOK.md](G1_RUNBOOK.md) | 正式语料资源、分段与可恢复的 Lucene 索引构建 |
 | `PROGRESS.md` | 实际环境、运行状态、结果及跨会话交接 |
 | `TokenES-R_v2_正式实验方案.md` | 用户提供的科学协议原文；按批准的调整同步 |
 | `README.md` | 项目概览与启动入口 |
@@ -32,7 +35,7 @@ cd /path/to/kbqa
 codex
 ```
 
-会话开始时阅读 `tokenes_r/` 下 AGENTS.md、PLAN.md、PROGRESS.md、README.md 和正式方案，从 PROGRESS.md 的实际断点接续。
+会话开始时阅读 `tokenes_r/` 的项目文档与正式方案，从 PROGRESS.md 的实际断点接续。
 
 ### P1 CPU 验证
 
@@ -111,4 +114,4 @@ E1 保留八类标签策略，包括同观测 DARS 式。E2 比较固定 k/上�
 
 ## 当前状态
 
-P0 盘点和 P1 CPU 验证已完成。P2 的 V4 两行模板 `p2-smoke-prompt-005` 已通过，严格评分有效观测 40/40，共享 7B 已恢复。P3 的 200 题旧索引预试已完整复核，14B 有 33/200 道完整题发生对错翻转。评分见 [P3_PROTOCOL.md](P3_PROTOCOL.md)，正式 G0 留待统一语料复核。验收结果见 [PROGRESS.md](PROGRESS.md)。
+P3 的 200 题旧索引预试由用户确认通过数值条件，14B 翻转率为 16.5%。正式 G0 留待统一语料复核。G0′ 在冻结的 200 题 FRAMES-dev 上得到 Spearman 0.2132，未达初定门槛。G1 已完成资源准备，正式构建及召回和质量诊断待执行。验收结果见 [PROGRESS.md](PROGRESS.md)。

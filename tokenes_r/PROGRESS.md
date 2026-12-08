@@ -1,13 +1,12 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-08（P3 200 题 provisional 预试完成，共享 7B 已恢复）
+最后更新：2026-12-09（G1 语料、索引与 top-64 工程验收完成）
 
 ## 1. 当前状态
 
-- 当前阶段：P3 旧索引预试已完成，两个 Reader 各有 800 条可评分观测和 200 道完整题。14B 翻转 33/200，达到 20 道的预试核查线。
+- 当前阶段：用户已复核 P3 预试完整达到数值条件。14B 翻转 33/200（16.5%），单条格式错误维持冻结计错。共享 7B 已恢复。
 - 科学依据：TokenES-R_v2_正式实验方案.md，2026-12-05 版，2026-12-07 已同步工程与实验边界。
-- 当前目标：验证固定 top-8 段落顺序变化对 Qwen2.5-14B/7B 在 HotpotQA 训练题上的正确性影响。
-- 实验状态：`p3-provisional-001` 逐条复算通过，200 道题各检索一次。共享 7B 已恢复，正式 G0 留待统一语料复核。
+- 实验状态：G0′ 在冻结的 200 道 FRAMES-dev 得到 Spearman 0.2132（95% CI 0.0786–0.3454），未达初定门槛。用户接受 G0′ 结果，按方案将复杂层按题型区分，弱化层内逐题分配主张。G1 语料、索引和 top-64 工程验收已完成。
 - 已完成：独立的 G0 预试 CLI、数据与排列、薄适配器、增量 journal、评分及统计。P1 的 HTTP 测试仅连接本机临时模拟服务，使用合成题和合成响应。
 
 | 项目 | 状态 |
@@ -15,8 +14,10 @@
 | P0：环境及旧代码摸底 | DONE |
 | P1：G0 最小闭环实现 | DONE |
 | P2：Smoke test | PROMPT_V4_PASS / 7B_RESTORED |
-| P3：G0 provisional 预试 | COMPLETE / 7B_RESTORED |
-| G0 / G0′ / G1 | NOT_RUN |
+| P3：G0 provisional 预试 | PROVISIONAL_NUMERIC_PASS / 7B_RESTORED |
+| G0 正式复核 | NOT_RUN |
+| G0′ FRAMES | COMPLETE / BELOW_THRESHOLD |
+| G1 正式语料 | CORPUS_READY / BM25_TOP64_PASS |
 | G2-A / G2-B / G2-C | NOT_RUN |
 | 全量实验 | NOT_AUTHORIZED |
 
@@ -67,8 +68,9 @@
 
 ## 4. 阻塞与交接
 
-- **P2 已通过。** V4 两个 Reader 共 40 条主观测、两次单独诊断均齐全。严格和宽松解析的逐键结果及审计位置见第 6 节。最终评分协议待用户确认，代码继续使用严格末行规则。
-- **P3 前提。** 用户已授权 200 题旧语料预试，核验 7B 后即可切换 GPU 3 至 14B，完成后恢复共享 7B。实际评分与运行设置见 P3_PROTOCOL.md。
+- **已确认的预试。** P2 和 P3 的实际评分、部署和结果见第 6 节及 [P3_PROTOCOL.md](P3_PROTOCOL.md)。
+- **正式语料交接。** [G1_RUNBOOK.md](G1_RUNBOOK.md) 第 2 节给出在 PowerEdge 建独立环境的命令，第 3–4 节给出下载、转换和索引流程。待正式构建阶段，先以同 revision 的一片测量空间，再运行全量构建。正式 G0 依赖最终统一索引。
+- **FRAMES 复核。** [FRAMES_RUNBOOK.md](FRAMES_RUNBOOK.md) 给出冻结清单及 G0′ 的复核命令。G1 语料覆盖和设置选择限训练/验证与 FRAMES-dev。FRAMES-test 后续固定五折折外评估，E4 训练完全留出 FRAMES。
 - **可直接复查的命令。** 以下从本机仓库根执行。完整测试和 P2 启动命令见 README。
 
 ```sh
@@ -347,6 +349,70 @@ bash tokenes_r/cache/p2-prompt-005/observe.command.sh --sample-size 200 --output
 - 完整报告为 `tokenes_r/cache/g0/p3-provisional-001/report.md`，逐题翻转在 `tokenes_r/cache/g0/p3-provisional-001/per_question.jsonl`，逐观测与历史尝试在 `predictions.jsonl` 和 `run.sqlite3`。质量 bootstrap 区间和全部成本见 `audit.json`。固定清单、执行命令、ES 查询计数和服务恢复日志见 `tokenes_r/cache/p3-provisional-001-audit/`。
 - 本机归档为 `tokenes_r/cache/p3-provisional-001-audit.tar.gz`，SHA-256 复核通过。自动审批因归档包含原始响应而拒绝额外复制到 NAS，完整原始数据与审计记录保存在本机归档和运行目录。
 - 可直接复查：`PYTHONPATH=/tmp/tokenes-r-p1-deps.s6ohAo /media/data/conda/dengxin/vllm/bin/python -m tokenes_r.ops.audit_p3 tokenes_r/cache/g0/p3-provisional-001 --sample tokenes_r/cache/p3-provisional-001-audit/fixed-sample.json --p2-manifest tokenes_r/cache/p3-provisional-001-audit/p2-reference-manifest.json --output tokenes_r/cache/g0/p3-provisional-001/audit.json`。
+
+### 2026-12-08 — FRAMES 自定义划分与 G0′
+
+- 用户确认按 seed 42 抽 200 道 FRAMES-dev，剩余 624 道 FRAMES-test，测试内部另以 seed 42 冻结五折。Google 原始数据只有一个官方 `test`，仓库初查无 FRAMES 数据、处理代码或 `frames_gate0.py`。官方 `test.tsv` 固定 revision `58d9fb6330f3ab1316d1eca12e5e8ef23dcc22ef`，大小 484,887 字节，原始 SHA-256 `4255093c93b595b5b04c7c8dde290b48ec87d72ca0fb0b760d9dd02740d669ff`。原始首列稳定行 ID 为 0–823。标注字段和来源见 [FRAMES_RUNBOOK.md](FRAMES_RUNBOOK.md)。
+- `python3 -m tokenes_r.frames_gate0 freeze --source tokenes_r/cache/frames-gate0-input-v1/test.tsv --manifest tokenes_r/frames_split_v1.json` 退出 0。其输出 SHA-256 `73f455c763bec09235bf574045b157ec4c61a3c0f154cc33d960ba99f55f47c9`。独立断言验证两个集合均无重复、交集 0、并集恰为全部 824 个 ID，测试折大小依次为 125、125、125、125、124。划分冻结后才计算分布和运行 G0′。
+- 两组仅统计标注元数据。URL 紧凑列表有 8 道项目 test 题需拆分 44 个额外链接。展开、规范化并按同题文章去重，dev 有一个重复链接。固定 TSV 中 test 有 4 道题的标注数超过论文描述的 15 篇，最大 23。dev 有 1 个 Simple English Wikipedia 标注，test 各有 1 个短链接和搜索定位符，均按已发布标注保留。后续以同一固定清单评估。
+
+| 组 | 题数 | 文章数均值 | 最小 | P05 | P25 | 中位数 | P75 | P95 | 最大 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| FRAMES-dev | 200 | 3.1900 | 2 | 2 | 2 | 3 | 4 | 6 | 10 |
+| FRAMES-test | 624 | 3.2708 | 2 | 2 | 2 | 3 | 4 | 6 | 23 |
+
+| 去重文章数 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 15 | 17 | 19 | 20 | 23 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| FRAMES-dev | 74 | 72 | 27 | 11 | 8 | 4 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| FRAMES-test | 237 | 215 | 107 | 26 | 10 | 9 | 5 | 2 | 2 | 4 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+
+| 推理标签（多标签，计数） | FRAMES-dev（200） | FRAMES-test（624） |
+| --- | ---: | ---: |
+| Multiple constraints | 125 | 424 |
+| Numerical reasoning | 76 | 217 |
+| Tabular reasoning | 57 | 179 |
+| Temporal reasoning | 69 | 209 |
+| Post processing | 26 | 81 |
+
+- G0′ 输入仅为 dev 的问题。MiniLM `1110a243fdf4706b3f48f1d95db1a4f5529b4d41` 冻结 CPU 推理，最大 256 token、attention-mask 均值池化、L2 归一化。岭回归固定 `alpha=1`，每折只拟合另外 160 题，200 条折外预测每道仅一次。未调超参数。实测 Python 3.12.13、NumPy 2.3.5、SciPy 1.16.3、Torch 2.11.0+cu130（CPU 运行）、Transformers 5.12.0。
+- **G0′ 未达初定门槛。** Spearman `0.2132037003`，95% 配对百分位 bootstrap `0.0786062145–0.3453951866`（seed 42，10,000 次有效重抽样）。点估计低于 0.3，区间也未整体高于 0.3。区间基于固定 OOF 预测重抽题，未计入重新拟合带来的变化。该诊断涉及标注文章数，正式检索所需 k 仍由 G1 和后续 gate 检验。
+- `python -m tokenes_r.frames_gate0 distributions` 与 `diagnose` 均退出 0，完整参数见 [FRAMES_RUNBOOK.md](FRAMES_RUNBOOK.md)。第二次复核逐字节一致。运行脚本 SHA-256 为 `f77de0659baa9f3fe9c7acd8f41b6a4a8023b3bded58a1f704b4f760fb93e52f`。`tokenes_r/cache/frames-gate0-input-v1/distributions.json`（SHA-256 `b1ebbe47a73fb06b56294dea8f183e07adabc1b1721adbbaf454cf8e2af7516b`）保存边际与组合频数，`oof.json`（SHA-256 `60337efe2ab35287b3650c7139c18a8a969cfd7e95d70b2071c43f84914875dd`）保存逐题折号、标签和预测。test 数据仅用于获准的划分与聚合审计，任何当前测试折均不得用于该折训练或调参。E4 路由器完全留出 FRAMES。
+
+### 2026-12-08 — G1 资源准备
+
+- 核实 `wikimedia/wikipedia` revision `b04c8d1ceb2f5cd4588862100d08de323dccfbaa`，`20231101.en/train` 41 片、6,407,814 篇、10.83 GiB。逐片长度与 LFS SHA-256 字段齐全，固定 revision 的 API 文件清单 SHA-256 为 `66b3a63005acf429f436dcf1c665ae8e9eea7257a4d464b7f9c0313b976b3ef1`。仓库、本机候选目录及 A800 用户 NAS 均未找到符合该快照的可复用语料或索引。PowerEdge 专用存储实查可用约 505 GiB，采用本地构建及运行。A800 NAS 目录配额及 I/O 待核实，本地 overlay 约 4.40 GiB。来源与环境版本见 [G1_RUNBOOK.md](G1_RUNBOOK.md)。
+- 准备独立约 100 词分段、每片校验和与发布策略、分片索引检查及单一 Lucene 索引组装。估算约 3,000–4,200 万段、25–35 GiB JSONL、18–40 GiB `storeRaw` BM25 索引，建议给构建过程预留 160–200 GiB。用后续首个分片实测校准这些估算。
+- 合成 smoke 在临时 Python 3.12.13、PyArrow 17.0.0、Pyjnius 1.6.1、JDK 21.0.13.1、Pyserini 1.2.0 下执行。`python -m tokenes_r.ops.wiki_passages` 处理两片含四篇文章的合成 Parquet，输出 3+1 段，保留末段与标题，空白文章不产段。复跑分段文件逐字节一致，错误源哈希与损坏输出均被拒绝。`python -m pyserini.index.lucene --storeRaw` 建两个分片、`WikiIndex.java merge` 合并 4 段、Lucene `CheckIndex` 验证通过。`LuceneSearcher` 对合成查询返回两个正确段落与原始标题、正文、ID；初次临时安装缺少声明依赖，随后补齐。当前 OpenAI SDK 对导入路径的凭据检查使用手册所列进程级回环占位配置解决。实测 Anserini jar SHA-256 `69270ba4d160826953347411ce5d7e205ce363766a9cc72ac9da3b945341af83`。建议的 Python 3.11 独立构建环境待正式构建时验收。
+- 合成索引及完整性检查日志保存在 `tokenes_r/cache/g1-synthetic-20261208/`。两份 runbook 的 5 个 Bash 片段通过 `bash -n`，新 Python 脚本通过 `py_compile`。
+- 验证 使用上轮 Python 环境及其测试依赖执行 `python -m unittest discover -s tokenes_r/tests -v`，退出 0，全部 12 项 G0 测试通过。`git diff --exit-code HEAD -- tokenes_r/adapters.py tokenes_r/data.py tokenes_r/evaluate.py tokenes_r/g0.py tokenes_r/storage.py tokenes_r/P3_PROTOCOL.md` 退出 0。本轮只完成 G1 资源准备，正式 Wikipedia 分片下载、全量索引、G0 正式复核、G2 和全量实验未启动。
+
+### 2026-12-09 — G1 正式语料与索引构建
+
+- 用户确认沿正式方案的 G0′ 备选策略推进。保留结果、冻结划分、折外预测及初定门槛。此次 G1 构建限于自然快照、语料与索引完整性、top-64 工程验收。
+- 在已确认的 PowerEdge 私有数据目录启动下载。固定 revision 的官方清单 SHA-256 与准备阶段一致。首片 64 KiB Range 请求返回 Parquet 文件头。
+- G1 专用 venv 复用已验证的 Python 基础依赖，独立保留同版本 JDK 和 Pyserini 组件。Python 3.12.13、JDK 21.0.13.1、Pyserini 1.2.0、Anserini 1.1.1、PyArrow 17.0.0、Pyjnius 1.6.1。`pip check`、jar SHA-256 及合成索引的本地检索和 `doc.raw()` 检查均通过。
+- 下载入口为 `bash tokenes_r/ops/wiki_download.sh "${G1_ROOT:?}"`。已有完整分片逐片复核长度及 SHA-256，未完成分片从 `.part` 接续。语料和运行日志保存在数据目录。
+
+- 首片通过官方 SHA-256 校验。420,296,449 字节、156,289 篇文章、111,286,939 词，切出 1,190,322 段。切分 37 秒，JSONL 为 895,932,480 字节。单线程 Pyserini 建索引 92.81 秒，索引分片目录占用 657,543,168 字节。文档数核对及首片 Lucene `CheckIndex` 均通过，完整性检查耗时 12.52 秒。
+
+- 官方 41 片共 11,630,929,031 字节，逐片通过长度及 SHA-256 校验。下载与校验从源清单落盘到结束约 66 分 47 秒，包含一次从单流切换到八路限速的断点恢复。下载完成态复核退出 0，用时 18.31 秒，复用全部 41 片。
+- 共 6,407,814 篇文章和同数唯一文章 ID，空白文章 0。3,088,138,859 词切为 34,113,570 段，含 6,353,910 条不足 100 词的尾段，平均 90.53 词。JSONL 正文文件共 25,251,035,081 字节。切分与逐片校验累计 1,034 秒，41 个单线程分片索引的构建时间合计 2,673.97 秒，允许分片并行。
+
+- 合并索引含 41 个 Lucene 段、34,113,570 条文档，删除数为 0。`CheckIndex` 退出 0，合并耗时 54.46 秒，完整性检查 123.49 秒。构建编排墙钟 4,407.46 秒（73 分 27 秒），包含等待下载分片、语料校验、切分、建索引、合并及 top-64 验收。最终文件校验清单 SHA-256 为 `2b678825a37332398cc762abe7a9b4b29e4ae312b2b63939228b5931a2fbe994`。
+- Pyserini BM25 使用默认英文 analyzer 和 `k1=0.9, b=0.4`。一次合成预热后依冻结的 P3 HotpotQA train 顺序串行查询，200/200 题各返回 64 个唯一段落，合计 12,800 条，排名、分数及存储的 ID、标题和正文均通过核对。题目清单 SHA-256 为 `7cd3dca8b45493ff511bf63f8816f35588cdeff541ac1ecc928b55c479656ce0`。
+- 索引完整性检查之后测得纯检索 P50/P95/P99 为 127.77/393.86/803.88 ms。含 64 条原文读取与校验的 P50/P95/P99 为 141.63/415.02/816.17 ms，吞吐 5.35 查询/秒，写盘耗时另于此测量区间。
+- 构建完成态续跑 96.33 秒、退出 0，复核分片、最终索引文件及 top-64 输出哈希。已发布的语料清单、分片指纹、最终索引清单及检索记录前后 inode、字节数和修改时间一致。G0′ 划分、源 TSV、聚合分布和折外预测哈希复核通过，既有 G0 CPU 测试 12 项通过。整个 G1 构建使用专用目录、限速下载和低优先级 CPU/I/O。
+- 产物在已确认的 PowerEdge `G1_ROOT` 下。语料统计为 `corpus.json`，合并索引为 `natural-v1/index`，性能与逐题记录为 `top64-v1/summary.json`、`top64-v1/retrieval.jsonl`。运行日志、执行脚本快照及哈希留存于同目录。复核入口见 [G1_RUNBOOK.md](G1_RUNBOOK.md)。
+- 本轮完成 G1 工程验收。正式 G1 的证据召回与 Reader 质量曲线留待后续阶段。正式 G0、G2 和全量生成均未启动。
+
+| 构建产物 | 实际占用字节 | GiB |
+| --- | ---: | ---: |
+| 原始 Parquet | 11,631,030,272 | 10.83 |
+| 段落 JSONL、文章 ID 和清单 | 25,307,422,720 | 23.57 |
+| 索引分片和分片日志 | 18,329,530,368 | 17.07 |
+| 最终 Lucene 索引文件 | 18,328,555,520 | 17.07 |
+| top-64 记录与基准 | 10,625,024 | 0.01 |
+| G1 目录合计 | 74,680,508,416 | 69.55 |
 
 ### 后续会话记录模板
 
