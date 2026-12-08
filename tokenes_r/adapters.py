@@ -22,7 +22,9 @@ DECODING = dict(temperature=0, top_p=1, n=1, stream=False)
 
 
 class ServiceError(Exception):
-    pass
+    def __init__(self, message, response_body=None):
+        super().__init__(message)
+        self.response_body = response_body
 
 
 def reject_nonfinite(value):
@@ -39,7 +41,11 @@ def request_json(url, payload, timeout, api_key=None):
         with build_opener(ProxyHandler({})).open(request, timeout=timeout) as response:
             return json.load(response, parse_constant=reject_nonfinite)
     except HTTPError as error:
-        raise ServiceError(f"HTTP {error.code}") from error
+        try:
+            body = error.read().decode("utf-8", errors="replace")
+        except (OSError, HTTPException):
+            body = None
+        raise ServiceError(f"HTTP {error.code}", body) from error
     except (OSError, HTTPException, ValueError) as error:
         reason = type(error.reason).__name__ if isinstance(error, URLError) else type(error).__name__
         raise ServiceError(reason) from error
@@ -124,6 +130,7 @@ class OpenAIReader:
             request_started_at=None, request_seconds=None, response_id=None, response_model=None,
             system_fingerprint=None, finish_reason=None, usage=None, prediction=None,
             extracted_answer=None, acc=None, em=None, f1=None, error=None, status="input_overflow",
+            raw_response=None, error_response_body=None,
         )
         if len(ids) + self.max_tokens > self.config["context_limit"]:
             return row
@@ -136,11 +143,12 @@ class OpenAIReader:
                 f"{self.config['url'].rstrip('/')}/completions", payload, self.timeout, self.api_key,
             )
         except ServiceError as error:
-            row.update(status="api_error", error=str(error))
+            row.update(status="api_error", error=str(error), error_response_body=error.response_body)
             return row
         finally:
             row["request_seconds"] = time.monotonic() - start
 
+        row["raw_response"] = result
         if not isinstance(result, dict):
             row.update(status="api_error", error="invalid completions response")
             return row

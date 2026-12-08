@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from tokenes_r.adapters import Elasticsearch, OpenAIReader, ServiceError, prompt_messages
 from tokenes_r.data import K, make_orders, question_key, sample_train
-from tokenes_r.evaluate import extract_answer, score, validate_gold
+from tokenes_r.evaluate import P3_SCORING_POLICY, extract_answer, score, validate_gold, wilson_95
 from tokenes_r.g0 import READERS, SCORING_POLICY, main, run_g0
 from tokenes_r.storage import config_id, open_run
 
@@ -275,6 +275,37 @@ class RunTests(unittest.TestCase):
             self.assertEqual(len(rows), 24)
             self.assertEqual(len(same_orders), 12)
             self.assertEqual(sum(row["attempt"] == 2 for row in rows), 1)
+
+    def test_p3_includes_format_and_truncation_and_resumes_usage_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory) / "p3"
+            questions = [fixture_question("one")]
+            search = FakeSearch()
+            manifest = self.manifest(folder)
+            manifest["config"].update(scoring_policy=P3_SCORING_POLICY, generation=dict(workers=1))
+            manifest["config_id"] = config_id(manifest["config"])
+            responses = iter((
+                lambda payload: completion(payload, answer=""),
+                lambda payload: completion(payload, finish="length"),
+                lambda payload: dict(completion(payload), usage=None),
+                completion,
+                completion,
+            ))
+            reader = reader_with(lambda _, payload, *_args: next(responses)(payload))
+            first = run_g0(folder, manifest, questions, search, {"7b": reader})["readers"]["7b"]
+            self.assertEqual(first["status_counts"]["missing_usage"], 1)
+            self.assertEqual(first["quality"]["all"]["denominator"], 3)
+            self.assertEqual(first["complete_questions"], 0)
+            report = run_g0(folder, manifest, questions, search, {"7b": reader}, resume=True)["readers"]["7b"]
+            self.assertEqual(report["quality"]["all"], dict(denominator=4, correct=2, acc=0.5, em=0.5, f1=0.5))
+            self.assertEqual(report["format_error"], dict(count=1, denominator=3, rate=1 / 3))
+            self.assertEqual(report["flip_count"], 1)
+            self.assertEqual(report["request_attempts"], 5)
+            self.assertEqual(report["flip_wilson_95"], wilson_95(1, 1))
+            rows = [json.loads(line) for line in (folder / "predictions.jsonl").read_text().splitlines()]
+            self.assertEqual([row["status"] for row in rows], ["format_error", "truncated", "ok", "ok"])
+            self.assertEqual(rows[0]["raw_response"]["choices"][0]["finish_reason"], "stop")
+            self.assertEqual(search.searches, {"Question one?": 1})
 
     def test_interrupted_run_keeps_already_committed_observation(self):
         with tempfile.TemporaryDirectory() as directory:

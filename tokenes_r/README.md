@@ -18,6 +18,7 @@ TokenES-R：检索预算路由的稳健监督实验（v2）。在 `kbqa/` 仓库
 | --- | --- |
 | `AGENTS.md` | Agent 长期开发规则与科研不变量 |
 | `PLAN.md` | 当前 G0 实施步骤、验收、后续 gate |
+| `P3_PROTOCOL.md` | 200 题 provisional 预试冻结设置和评分 |
 | `PROGRESS.md` | 实际环境、运行状态、结果及跨会话交接 |
 | `TokenES-R_v2_正式实验方案.md` | 用户提供的科学协议原文；按批准的调整同步 |
 | `README.md` | 项目概览与启动入口 |
@@ -110,4 +111,4 @@ E1 保留八类标签策略，包括同观测 DARS 式。E2 比较固定 k/上�
 
 ## 当前状态
 
-P0 盘点和 P1 CPU 验证已完成。P2 的 V4 两行模板 `p2-smoke-prompt-005` 已通过，严格评分有效观测 40/40，共享 7B 已恢复。P3 尚未启动。验收、独立诊断和交接配置见 [PROGRESS.md](PROGRESS.md)。
+P0 盘点和 P1 CPU 验证已完成。P2 的 V4 两行模板 `p2-smoke-prompt-005` 已通过，严格评分有效观测 40/40，共享 7B 已恢复。P3 的 200 题旧索引预试已冻结，使用独立评分协议。验收、独立诊断和交接配置见 [PROGRESS.md](PROGRESS.md)。

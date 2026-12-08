@@ -1,4 +1,4 @@
-"""P1 entry point for the provisional HotpotQA G0 pipeline."""
+"""Run the provisional HotpotQA G0 pipeline."""
 
 import argparse
 import hashlib
@@ -21,14 +21,16 @@ from .adapters import (
     Elasticsearch, OpenAIReader, ServiceError, load_tokenizer,
 )
 from .data import K, ORDER_COUNT, QUESTION_FIELDS, make_orders, question_key, sample_train, validate_hits
-from .evaluate import mean, summarize_reader, validate_gold
+from .evaluate import (
+    P3_SCORING_POLICY, RETRYABLE_GENERATION, SCORING_POLICY,
+    mean, p3_score_observation, summarize_reader, validate_gold,
+)
 from .storage import config_id, export_json, open_run
 
 READERS = ("7b", "14b")
 TOKENIZER_FILES = ("config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json",
                    "added_tokens.json", "chat_template.jinja", "vocab.json", "merges.txt")
 ROOT = Path(__file__).resolve().parent.parent
-SCORING_POLICY = "strict-final-line/exclude-unscored-candidate"
 
 
 def sha256(path):
@@ -73,7 +75,7 @@ def make_manifest(args, data):
             decode=dict(max_tokens=args.max_tokens, **DECODING), timeout_seconds=args.timeout,
         ),
         prompt=dict(version=PROMPT_VERSION, system=SYSTEM_PROMPT),
-        scoring_policy=SCORING_POLICY, environment=environment,
+        scoring_policy=args.scoring_policy, environment=environment,
         source_sha256={str(file.relative_to(ROOT)): sha256(file) for file in files},
     )
     git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False)
@@ -81,8 +83,13 @@ def make_manifest(args, data):
                 git_commit=git.stdout.strip() if git.returncode == 0 else None)
 
 
-def retrieve_pending(journal, questions, search, latest, run_fields):
-    pending = [question for question in questions if latest.get(question_key(question), {}).get("status") != "ok"]
+def retrieve_pending(journal, questions, search, latest, run_fields, *, single_attempt):
+    pending = [
+        question for question in questions
+        if question_key(question) not in latest or (
+            not single_attempt and latest[question_key(question)]["status"] != "ok"
+        )
+    ]
     if not pending:
         return
     search.verify_index()
@@ -124,14 +131,16 @@ def build_contexts(questions, retrieval, order_seed):
     return contexts
 
 
-def generate_pending(journal, contexts, readers, latest, workers, run_fields):
+def generate_pending(journal, contexts, readers, latest, workers, run_fields, *, p3):
+    retryable = RETRYABLE_GENERATION if p3 else {"api_error"}
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for reader, client in readers.items():
             pending = []
+            consecutive_failures = 0
             for question, paragraphs, context in contexts:
                 key = (*question_key(question), reader, K, context["order_id"])
                 saved = latest.get(key)
-                if saved is None or saved["status"] == "api_error":
+                if saved is None or saved["status"] in retryable:
                     pending.append((key, question, paragraphs, context))
             for batch in batched(pending, workers):
                 futures = {
@@ -140,9 +149,14 @@ def generate_pending(journal, contexts, readers, latest, workers, run_fields):
                 }
                 for future in as_completed(futures):
                     key, context = futures[future]
-                    journal.append("prediction", key, dict(
-                        **run_fields, **context, reader=reader, **future.result(),
-                    ))
+                    row = future.result()
+                    if p3:
+                        p3_score_observation(row)
+                    journal.append("prediction", key, dict(**run_fields, **context, reader=reader, **row))
+                    consecutive_failures = consecutive_failures + 1 if row["status"] in retryable else 0
+                if p3 and consecutive_failures >= 3:
+                    print(f"{reader}: pausing after consecutive infrastructure failures", file=sys.stderr)
+                    break
 
 
 def export_run(output, journal, questions, manifest):
@@ -189,11 +203,15 @@ def run_g0(output, manifest, questions, search, readers, resume=False):
         run_fields = {name: manifest[name] for name in ("run_id", "config_id")}
         export_json(output / "manifest.json", manifest)
         export_json(output / "questions.jsonl", questions, lines=True)
+        p3 = config["scoring_policy"] == P3_SCORING_POLICY
         try:
-            retrieve_pending(journal, questions, search, journal.latest("retrieval"), run_fields)
-            contexts = build_contexts(questions, journal.latest("retrieval"), config["perturbation"]["seed"])
+            retrieve_pending(journal, questions, search, journal.latest("retrieval"), run_fields, single_attempt=p3)
+            retrieval = journal.latest("retrieval")
+            if p3 and (len(retrieval) != len(questions) or any(row["status"] != "ok" for row in retrieval.values())):
+                raise ServiceError("P3 requires all questions to have one valid top-8 retrieval")
+            contexts = build_contexts(questions, retrieval, config["perturbation"]["seed"])
             generate_pending(journal, contexts, readers, journal.latest("prediction"),
-                             config["generation"]["workers"], run_fields)
+                             config["generation"]["workers"], run_fields, p3=p3)
         finally:
             summary = export_run(output, journal, questions, manifest)
     return summary
@@ -224,6 +242,8 @@ def parse_args(argv=None):
         action.add_argument("--sample-size", type=positive_int, default=200)
     run.add_argument("--output", type=Path, required=True)
     run.add_argument("--resume", action="store_true")
+    run.add_argument("--scoring-policy", choices=(SCORING_POLICY, P3_SCORING_POLICY), default=SCORING_POLICY)
+    run.add_argument("--sample-manifest", type=Path, help="verify the run sample against a frozen sample export")
     run.add_argument("--only-reader", choices=READERS, help="run one Reader under the same two-Reader configuration")
     run.add_argument("--es-url", type=service_url, required=True)
     run.add_argument("--index", default="hotpotqa")
@@ -251,6 +271,8 @@ def main(argv=None):
             print(json.dumps(data, ensure_ascii=False, indent=2))
             return 0
 
+        if args.sample_manifest and data != json.loads(args.sample_manifest.read_text(encoding="utf-8")):
+            raise ValueError("sample differs from frozen manifest")
         output = args.output.resolve()
         args.output = output
         manifest = make_manifest(args, data)

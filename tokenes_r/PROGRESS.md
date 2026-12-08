@@ -1,10 +1,10 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-08（V4 两行模板 P2 验收通过，共享 7B 已恢复）
+最后更新：2026-12-08（P3 provisional 预试冻结与启动前核验）
 
 ## 1. 当前状态
 
-- 当前阶段：P2 provisional 的 V4 两行模板验收通过。P3 尚未启动，最终跨 run 评分协议由用户确认。
+- 当前阶段：P2 provisional 的 V4 两行模板获用户验收。P3 仅执行旧索引 200 题预试，评分已冻结，先运行 7B。
 - 科学依据：TokenES-R_v2_正式实验方案.md，2026-12-05 版，2026-12-07 已同步工程与实验边界。
 - 当前目标：验证固定 top-8 段落顺序变化对 Qwen2.5-14B/7B 在 HotpotQA 训练题上的正确性影响。
 - 实验状态：`p2-smoke-prompt-005` 严格有效观测 40/40、同输入诊断 2/2，复用 5/5 条检索。宽松诊断也是 40/40，逐条提取答案一致。共享 7B 已恢复，正式 G0 尚未运行。
@@ -15,7 +15,7 @@
 | P0：环境及旧代码摸底 | DONE |
 | P1：G0 最小闭环实现 | DONE |
 | P2：Smoke test | PROMPT_V4_PASS / 7B_RESTORED |
-| P3：G0 正式运行 | NOT_STARTED |
+| P3：G0 provisional 预试 | PRE_RUN |
 | G0 / G0′ / G1 | NOT_RUN |
 | G2-A / G2-B / G2-C | NOT_RUN |
 | 全量实验 | NOT_AUTHORIZED |
@@ -68,7 +68,7 @@
 ## 4. 阻塞与交接
 
 - **P2 已通过。** V4 两个 Reader 共 40 条主观测、两次单独诊断均齐全。严格和宽松解析的逐键结果及审计位置见第 6 节。最终评分协议待用户确认，代码继续使用严格末行规则。
-- **P3 前提。** 等待用户明确授权 200 题实验及 GPU 3 窗口。旧语料预试需要恢复隔离 ES 并核对索引；正式 G0 另需正式索引、生成方式及 10% 门槛确认。冻结候选与备用启动命令见第 6 节。
+- **P3 前提。** 用户已授权 200 题旧语料预试，核验 7B 后即可切换 GPU 3 至 14B，完成后恢复共享 7B。实际评分与运行设置见 P3_PROTOCOL.md。
 - **可直接复查的命令。** 以下从本机仓库根执行。完整测试和 P2 启动命令见 README。
 
 ```sh
@@ -311,6 +311,12 @@ bash tokenes_r/cache/p2-prompt-005/observe.command.sh --sample-size 200 --output
 # 在获准的 P3 窗口切到同配置 14B 后
 bash tokenes_r/cache/p2-prompt-005/observe.command.sh --sample-size 200 --output "$p3_run" --resume --only-reader 14b
 ```
+
+### 2026-12-08 — P3 provisional 预试冻结
+
+- 用户确认 P2 全部通过验收，批准旧索引上的 200 题预试，随后授权 7B 完成后切换 GPU 3。V4 Prompt 与 P2 实测解码、模型和部署保持原样。按 P3_PROTOCOL.md 将正常结束但无法提取答案计为答错，API 和引擎故障独立补跑。
+- 复用 `tokenes_r/cache/p2-es-001` 原私有数据和配置，启动 loopback 19220/19320，未复制索引。实测 `hotpotqa` UUID `-haaVa3LTPuOLKELkUdPgQ`、5,233,329 篇，健康检查及原索引身份通过。预检原始结果位于 `tokenes_r/cache/p3-provisional-001-audit/`。
+- 运行目录为 `tokenes_r/cache/g0/p3-provisional-001/`。从仓库根执行 `bash tokenes_r/cache/p3-provisional-001-audit/observe.command.sh --only-reader 7b`。14B 在 7B 完成后用同配置与同目录恢复生成。
 
 ### 后续会话记录模板
 
