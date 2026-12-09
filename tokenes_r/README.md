@@ -22,6 +22,7 @@ TokenES-R：检索预算路由的稳健监督实验（v2）。在 `kbqa/` 仓库
 | `P3_PROTOCOL.md` | 200 题 provisional 预试冻结设置和评分 |
 | [FRAMES_RUNBOOK.md](FRAMES_RUNBOOK.md) | FRAMES 样本划分、标注解析和 G0′ 复核命令 |
 | [G1_RUNBOOK.md](G1_RUNBOOK.md) | 正式语料资源、分段与可恢复的 Lucene 索引构建 |
+| [G1_DIAGNOSTIC.md](G1_DIAGNOSTIC.md) | 固定样本、BM25 前缀召回、快照缺页和 Reader 接入 |
 | `PROGRESS.md` | 实际环境、运行状态、结果及跨会话交接 |
 | `TokenES-R_v2_正式实验方案.md` | 用户提供的科学协议原文；按批准的调整同步 |
 | `README.md` | 项目概览与启动入口 |
@@ -114,4 +115,4 @@ E1 保留八类标签策略，包括同观测 DARS 式。E2 比较固定 k/上�
 
 ## 当前状态
 
-P3 的 200 题旧索引预试由用户确认通过数值条件，14B 翻转率为 16.5%。正式 G0 留待统一语料复核。G0′ 在冻结的 200 题 FRAMES-dev 上得到 Spearman 0.2132，未达初定门槛。G1 已完成资源准备，正式构建及召回和质量诊断待执行。验收结果见 [PROGRESS.md](PROGRESS.md)。
+P3 的 200 题旧索引预试由用户确认通过数值条件，14B 翻转率为 16.5%。正式 G0 留待统一语料复核。G0′ 在冻结的 200 题 FRAMES-dev 上得到 Spearman 0.2132，未达初定门槛。G1 已完成自然索引工程验收和 1,000 题证据诊断。FRAMES 自然快照覆盖低于 90%，语料方案及 Reader 质量曲线待确认。结果见 [G1_DIAGNOSTIC.md](G1_DIAGNOSTIC.md) 和 [PROGRESS.md](PROGRESS.md)。

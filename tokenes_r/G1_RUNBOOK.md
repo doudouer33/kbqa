@@ -51,4 +51,6 @@ G1_WORKERS=4 /usr/bin/time -f 'wall_seconds=%e exit=%x' \
 
 正式 G1 的证据覆盖诊断只用训练/验证及 FRAMES-dev，按方案统一以规范化文章标题对齐。`article_id` 和 URL 保留作追溯，无法对齐的标注与重定向单列。自然语料覆盖判定及可能的 gold-enriched 语料按正式方案执行，涉及语料变更时另外保存语料身份和构建产物。正式 G0 使用 G1 最终确认的统一语料复核。G1 本轮状态见 [PROGRESS.md](PROGRESS.md)。
 
+已验收索引上的 1,000 题诊断、产物路径、离线重放及裁判准备见 [G1_DIAGNOSTIC.md](G1_DIAGNOSTIC.md)。重放固定前缀时直接使用已完成的检索缓存。
+
 [Lucene `IndexWriter.addIndexes`](https://lucene.apache.org/core/10_2_2/core/org/apache/lucene/index/IndexWriter.html)

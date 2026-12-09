@@ -1,10 +1,10 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-09（G1 语料、索引与 top-64 工程验收完成）
+最后更新：2026-12-09（G1 自然语料证据覆盖与召回诊断完成）
 
 ## 1. 当前状态
 
-- 当前阶段：用户已复核 P3 预试完整达到数值条件。14B 翻转 33/200（16.5%），单条格式错误维持冻结计错。共享 7B 已恢复。
+- 当前阶段：G1 已冻结 1,000 题并完成自然语料上的证据覆盖与召回诊断。FRAMES 自然覆盖 497/621（80.03%），低于 90% 门槛。语料处理方案、72B 裁判部署和 FRAMES-dev Reader 质量曲线待后续批准。用户已复核 P3 预试数值结果，14B 翻转 33/200（16.5%）。
 - 科学依据：TokenES-R_v2_正式实验方案.md，2026-12-05 版，2026-12-07 已同步工程与实验边界。
 - 实验状态：G0′ 在冻结的 200 道 FRAMES-dev 得到 Spearman 0.2132（95% CI 0.0786–0.3454），未达初定门槛。用户接受 G0′ 结果，按方案将复杂层按题型区分，弱化层内逐题分配主张。G1 语料、索引和 top-64 工程验收已完成。
 - 已完成：独立的 G0 预试 CLI、数据与排列、薄适配器、增量 journal、评分及统计。P1 的 HTTP 测试仅连接本机临时模拟服务，使用合成题和合成响应。
@@ -18,6 +18,8 @@
 | G0 正式复核 | NOT_RUN |
 | G0′ FRAMES | COMPLETE / BELOW_THRESHOLD |
 | G1 正式语料 | CORPUS_READY / BM25_TOP64_PASS |
+| G1 证据覆盖与召回诊断 | COMPLETE / FRAMES_COVERAGE_BELOW_THRESHOLD |
+| G1 Reader 质量与正式判定 | NOT_RUN |
 | G2-A / G2-B / G2-C | NOT_RUN |
 | 全量实验 | NOT_AUTHORIZED |
 
@@ -69,7 +71,7 @@
 ## 4. 阻塞与交接
 
 - **已确认的预试。** P2 和 P3 的实际评分、部署和结果见第 6 节及 [P3_PROTOCOL.md](P3_PROTOCOL.md)。
-- **正式语料交接。** [G1_RUNBOOK.md](G1_RUNBOOK.md) 第 2 节给出在 PowerEdge 建独立环境的命令，第 3–4 节给出下载、转换和索引流程。待正式构建阶段，先以同 revision 的一片测量空间，再运行全量构建。正式 G0 依赖最终统一索引。
+- **正式语料交接。** 已验收的索引在 PowerEdge 的 `/media/data/hnu2021/dengxin/tokenes-r/wiki-20231101.en/natural-v1/index`。本轮样本、检索和证据审计在 `tokenes_r/cache/g1-diagnostic-001/`，重放命令及补充语料方案见 [G1_DIAGNOSTIC.md](G1_DIAGNOSTIC.md)。正式 G0 依赖最终统一索引。
 - **FRAMES 复核。** [FRAMES_RUNBOOK.md](FRAMES_RUNBOOK.md) 给出冻结清单及 G0′ 的复核命令。G1 语料覆盖和设置选择限训练/验证与 FRAMES-dev。FRAMES-test 后续固定五折折外评估，E4 训练完全留出 FRAMES。
 - **可直接复查的命令。** 以下从本机仓库根执行。完整测试和 P2 启动命令见 README。
 
@@ -413,6 +415,16 @@ bash tokenes_r/cache/p2-prompt-005/observe.command.sh --sample-size 200 --output
 | 最终 Lucene 索引文件 | 18,328,555,520 | 17.07 |
 | top-64 记录与基准 | 10,625,024 | 0.01 |
 | G1 目录合计 | 74,680,508,416 | 69.55 |
+
+### 2026-12-09 — G1 证据覆盖与召回诊断
+
+- 在训练集固定抽样，NQ 与 TriviaQA 使用官方 DPR QA train，MuSiQue 使用 Answerable v1.0 train，HotpotQA 复用 P3 原始 train 200 题。FRAMES 使用已冻结 dev 200 题。`python -m tokenes_r.g1_samples` 退出 0，保存 1,000 个唯一问题键、答案和证据，并按独立暂存路径复算逐字节一致。只用冻结 dev 解析 FRAMES 问题与证据。来源、split、ID 和哈希见 [g1_samples_v1.json](g1_samples_v1.json)。
+- `python -m tokenes_r.g1_retrieval` 在同一 `natural-v1/index` 上使用 Pyserini 1.2.0、Anserini 1.1.1、JDK 21.0.13.1、`k1=0.9, b=0.4`，退出 0，154.33 秒。200 条 HotpotQA 直接导入工程验收缓存，800 道新题各查询一次。合计 1,000 个 top-64、64,000 条命中、0 失败。复跑 `--resume` 新增 0 行，检索导出 SHA-256 `a3905b4b04a710251cc98b5d1455f57d085233ccbfcdc649f727980e030b0342` 一致。只读 `sha256sum -c index.sha256` 核对 534 项通过。自然索引保持已验收状态。
+- `python -m tokenes_r.g1_coverage` 扫描原始 41 片、6,407,814 篇文章的 ID 和标题，最终运行退出 0，161.82 秒。FRAMES 直接覆盖 492/621，确认重定向或改名 4 篇，双重 URL 编码修复再确认 1 篇。最终 497/621（80.03%），每题标注出现次数覆盖 506/638（79.31%），全覆盖／部分／无覆盖为 105／93／2 题。124 处未匹配主要来自已验收 Parquet 输入缺页，含 3 个最早可见修订晚于快照的页面，另有 1 个 Simple English 链接和 1 个分类页。原因、补充方案和自然语料对照保留方式见 [G1_DIAGNOSTIC.md](G1_DIAGNOSTIC.md)。
+- `python -m tokenes_r.g1_recall` 退出 0。k=16→64 的证据召回分别上升 NQ 15.50、TriviaQA 5.50、HotpotQA 9.00、MuSiQue 7.63、FRAMES 9.40 个百分点。FRAMES 64 段答案字面命中 48/200，文章召回 202/638；未召回的 436 条标注中 132 次是快照缺失，304 次有文章但未进 top-64。所有疑似时效性及低召回样本保留。查看 `curves.csv`、`curves.png`、`per_question_coverage.jsonl` 和 `summary.json`。
+- `python -m tokenes_r.ops.g1_reader_preflight` 使用 P3 当前本机 tokenizer 及模拟 transport，退出 0。两模型在 1,000 题 k=0 与 k=64 均未超过输入预算，最大输入分别为 177 和 14,487 tokens。V4、P3 解码和末行评分的缓存接入已核验。Qwen2.5-72B-Instruct 官方 BF16 权重清单 37 片／135.4 GiB，PowerEdge 与 A800 已查模型目录未找到可用副本，当前 A800 显存无法运行计划的 TP=4。100 条 FRAMES-dev 人工盲校准方案待生成后实施。真实 Reader、裁判及 G2 均未运行。
+- 验证包含 `python -m unittest discover -s tokenes_r/tests -v` 16 项、`py_compile`、`bash -n` 与 `git diff --check`，均退出 0。另用原始训练数据核对 471 条 HotpotQA 句级证据，独立从缓存复算 8,000 个前缀，验证 64,000 条命中、题键及缓存复用。`independent-audit.log`、`offline-replay.log` 和 `artifacts.sha256` 留存于本轮目录。本次 Git 范围为 `tokenes_r/` 的诊断代码、固定 ID 清单和文档。
+- 复查可直接执行 `cd tokenes_r/cache/g1-diagnostic-001 && sha256sum -c artifacts.sha256`。正式 G1 仍待决定语料方案并完成 FRAMES-dev 质量曲线。G0 正式复核和 G2 维持当前 gate 顺序。
 
 ### 后续会话记录模板
 
