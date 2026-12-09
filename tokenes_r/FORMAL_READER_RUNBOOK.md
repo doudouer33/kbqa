@@ -45,14 +45,18 @@ observe g0 "$g0" --resume --reader 7b
 
 ## 14B 保护窗口
 
-沿用 [P2 A800 操作清单](P2_RUNBOOK.md) 的身份核查、空队列、GPU 3 释放条件和 7B 恢复流程。14B 部署用通过 P3 的 NAS wrapper，保持 BF16、TP=1、eager、32,768 上下文，关闭前缀缓存。按当次窗口为 14B 与切换保护各建新的 NAS 目录和会话。A800 上的保护会话在任务结束、14B 故障或倒计时到期时立即恢复共享 7B。验证远端 8002、本机 18000 的健康、模型、缓存设置和分词，并关闭本次 18001 专用转发。
+沿用 [P2 A800 操作清单](P2_RUNBOOK.md) 的身份核查、空队列和 7B 恢复流程。用户批准切换共享 7B 与专用 14B，并要求保留卡 3 上第三方任务。14B 部署用通过 P3 的 NAS wrapper，保持 BF16、TP=1、eager、32,768 上下文，关闭前缀缓存。按当次窗口为 14B 与切换保护各建新的 NAS 目录和会话。A800 上的保护会话在任务结束、14B 故障或倒计时到期时立即恢复共享 7B。验证远端 8002、本机 18000 的健康、模型、缓存设置和分词，并关闭本次 18001 专用转发。
 
 输入预检得到 G0 14B 约 112 万、G1 约 423 万实际输入 token。拟合 P3 14B 800 条的请求耗时，用本轮长度重算两项剩余请求的时长，初估活跃请求约 73 分钟。加 35% 浮动及启停、恢复预留后，计算约 110 分钟的保护时长。需按实际许可确定上限，使用短批次提前检查八档吞吐，并据实修订剩余时间。历史 P3 的窗口只适用于当时一次 800 条的运行。
 
-实际预检和受保护命令保存在忽略目录 `tokenes_r/cache/formal-reader-tfds-001-ops/`。确认授权窗口及 GPU 3 计算进程情况、7B 已验收后，在该目录的 A800 守护脚本保护下执行。命令中的秒数为当次已确认的上限。
+同卡运行时，保护脚本验证 7B 容器进程与监听身份，并记录 NVML 中需保留的进程。7B 停止后，卡 3 只保留该已核查进程且空闲至少 74,000 MiB 才启动 14B。保护会话定期检查第三方任务显存与整体余量，触发恢复时只对身份复核通过的专用 14B 发停止信号。等卡 3 空闲至少 74,000 MiB，再按原设置恢复 7B。
+
+本轮共存保护命令保存在忽略目录 `tokenes_r/cache/formal-reader-tfds-shared-001-ops/`，原保护脚本和日志也保留。核对 7B 验收、授权时长和需保留的 NVML PID 后，在仓库根执行。
 
 ```bash
-FORMAL_GPU3_WINDOW_AUTHORIZED=yes bash tokenes_r/cache/formal-reader-tfds-001-ops/protected-14b.command.sh "$approved_window_seconds"
+FORMAL_GPU3_WINDOW_AUTHORIZED=yes bash \
+  tokenes_r/cache/formal-reader-tfds-shared-001-ops/protected-14b.command.sh \
+  "$approved_window_seconds" "$observed_other_gpu_pid"
 ```
 
 脚本先做同一批正式键内的 5 题 G0 和 5 题 FRAMES 八档试跑，记录不同输入长度实测延迟，再按同一 14B 会话依次完成 G0 与 G1。恢复服务后，从 SQLite 和冻结缓存独立复核每条实际输入、引擎 token、末行提取、评分和分母。
