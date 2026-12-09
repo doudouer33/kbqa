@@ -2,7 +2,7 @@
 
 - 制定日期：2026-12-07
 - 依据：TokenES-R_v2_正式实验方案.md（2026-12-05）
-- 当前范围：持有已验收的 G1 自然语料和 BM25 索引，完成固定样本、证据覆盖和召回诊断，以及 Reader 接入和 FRAMES 裁判准备。语料方案、Reader 质量曲线和正式 G0 复核待后续安排。
+- 当前范围：已完成 TFDS Wikipedia `20230601.en/1.0.0` 统一语料覆盖验收、独立索引构建及冻结 1,000 题的召回复跑。Reader 质量曲线、正式 G0 复核、G2 与全量实验留待后续阶段。
 - 已批准范围调整：Adaptive-RAG 不再是 E2 必跑方法，仅保留相关工作与可选端到端对照；E1 不变。正式方案原文由用户同步。
 - P1 已批准的工程设置：G0 预试复用 HotpotQA 2017 Elasticsearch BM25，标记 `provisional`，G1 后用正式索引复核。P1 使用原始 `hotpot_train_v1.1.json`，按 qid 排序后用 seed 42 抽样。本机负责数据、检索、编排和评价，A800 通过 OpenAI 兼容接口负责 Reader。P1 只做实现和 CPU 验证，实际生成属于后续阶段。
 - 目标：在固定问题与固定 top-8 段落内容的情况下，评估改变排列是否使 Qwen2.5-14B 的回答正确性发生显著变化；用 7B 作对照，并实测算力开销。此处的通过门槛是工程 Go/No-Go 规则，不等于统计显著性结论。
@@ -14,7 +14,7 @@
 | 数据 | HotpotQA 训练集 200 道，不接触最终测试集 |
 | 采样 | 固定 seed，保存 qid 清单，两个 Reader 使用同一批题 |
 | 检索 | BM25 一次/题；固定 top-8，若已有正式 top-64 结果则直接取前缀 |
-| 语料 | 正式：Wikipedia 20231101.en + Pyserini BM25；旧语料仅允许标记为 provisional 的预试 |
+| 语料 | 正式采用 TFDS Wikipedia `20230601.en/1.0.0` + Pyserini BM25；旧索引按历史预试或诊断记录 |
 | 顺序 | order_id=0 原始顺序；1–3 为互不相同且不同于原始顺序的随机排列；两 Reader 共用排列 |
 | Reader | Qwen2.5-14B-Instruct；Qwen2.5-7B-Instruct 对照 |
 | 生成 | temperature=0；统一零样本 prompt；固定格式最终答案行 |
@@ -102,27 +102,29 @@
 - [x] G0′ 核实官方发布、行 ID 与标注。按用户批准的 seed 42 固定项目自定义 FRAMES-dev 200 题、FRAMES-test 624 题及测试五折，冻结在 [frames_split_v1.json](frames_split_v1.json)。两组聚合分布和复核命令见 [FRAMES_RUNBOOK.md](FRAMES_RUNBOOK.md) 与 [PROGRESS.md](PROGRESS.md)。
 - [x] G0′ 只在 FRAMES-dev 上完成问题文本折外回归。Spearman 为 0.2132（95% CI 0.0786–0.3454），未达初定门槛。用户接受此结果并采用 v2 备选策略，复杂层按题型区分，弱化层内逐题分配主张。冻结划分、预测及门槛沿用原记录。
 - [x] G1 盘点双机、核实语料及软件版本，形成 100 词独立分段和可恢复的下载、建索引与合并流程。使用已确认的 PowerEdge 专用数据目录，见 [G1_RUNBOOK.md](G1_RUNBOOK.md)。
-- [x] G1 正式构建并验收自然语料、BM25 索引和 top-64 检索。
+- [x] G1 历史 `20231101.en` 自然语料、BM25 索引及 top-64 均已验收。
 - [x] G1 冻结四个训练集各 200 题及既有 FRAMES-dev 200 题。保存 [1,000 题清单](g1_samples_v1.json)，作为后续 G2 候选样本。
 - [x] G1 复用已验收的 HotpotQA top-64，其余 800 题各检索一次。核对自然快照和固定前缀的覆盖，保存逐题记录和曲线。FRAMES 快照覆盖低于 90%，见 [G1 诊断](G1_DIAGNOSTIC.md)。
-- [x] G1 在 CPU 上核对缓存与 V4 Reader 接口，盘点 Qwen2.5-72B-Instruct 权重、A800 资源和盲评人工校准方案。
-- [ ] 确定统一语料的缺页处理方案。完成 FRAMES-dev Reader 质量曲线及裁判校准后再判定正式 G1，并在最终统一索引上复核正式 G0。G2 与全量实验待后续批准。
+- [x] G1 在 CPU 上核对旧缓存与 V4 Reader 接口。
+- [x] 按同一直接标题规则核查冻结 FRAMES-dev。新语料覆盖 610/621（98.23%），超过 90%，旧语料覆盖 492/621（79.23%）。
+- [x] 覆盖通过后完成新语料的独立索引、Top-64 及八档召回诊断。五组的新旧对照与时效性结果见 [G1_TFDS_DIAGNOSTIC.md](G1_TFDS_DIAGNOSTIC.md)。
+- [ ] 后续生成 FRAMES-dev Reader 质量曲线，统一用标准答案 Acc、EM、F1，保留 100 条人工评分校准。正式 G1 判定后在统一索引上复核正式 G0。
 
 v2 规定 12 月 12 日前完成前置检查，具体阈值在开跑前与师兄确认。
 
 | Gate | 内容与通过条件 |
 | --- | --- |
 | G0′ | FRAMES 金标准文章数分布、只看问题预测文章数，Spearman 明显高于 0.3。只用允许的 dev/训练数据；核实 FRAMES-dev 来源和与测试集的互斥性。 |
-| G1 | 建统一语料，检查各数据集答案/证据召回和 FRAMES-dev 正确率曲线；k=16→64 召回仍明显提升，正确率曲线非平坦。FRAMES gold 文章 dump 覆盖率低于 90% 时按 v2 讨论补入并披露。 |
+| G1 | 建统一语料，检查各数据集答案/证据召回和 FRAMES-dev 正确率曲线；k=16→64 召回仍明显提升，正确率曲线非平坦。FRAMES gold 文章覆盖率达到 90% 方可构建完整索引。覆盖低于 90% 或无法取得指定语料时暂停。 |
 | G2-A | 1,000 题（NQ、TriviaQA、HotpotQA、MuSiQue train 各 200；FRAMES-dev 200），M=8；高 k 两组各 4 种排列，低 k 穷举复用并明确统计口径。稳健标签相同/相邻档位比例比单次标签高至少 10 个百分点。 |
 | G2-B | 冻结句向量+有序逻辑回归，5 折折外预测；对 B 组稳健标签的 Spearman 优于单次监督，且数据集内 bootstrap 区间不含 0。检索特征头仅诊断。 |
 | G2-C | 原 BM25 顺序，同 token 比较按数据集分配 k、随机、同观测 DARS 式；点估计不低于按数据集分配且高于随机，报告区间。 |
 
 只有 G0、G1、G2-A、G2-B 通过且 G2-C 方向不为负，并经用户同意后，才启动正式全量标签及测试。FRAMES 主实验每折只用其他数据集训练题、FRAMES-dev 和另外四个 FRAMES-test 折训练，当前测试折仅做折外评估。超参数在正式方案允许的训练验证折和 FRAMES-dev 上选择。E4 的路由器训练完全留出 FRAMES。E1 维持 v2 的八类标签策略。E2 保留 Fixed-k/上凸包、Dataset-wise k、token 匹配随机、Adaptive-k、SAGE 式、Query Clustering、跳数分类器；Adaptive-RAG 为可选系统级对照。Adaptive-k/SAGE 等须核对原论文与适配规则，检索后特征与开销单列；不把适配版冒充完整原方法。其他科学内容以 v2 为准，不在本轮提前开发。
 
-若 G1 尚未完成，可先复用旧语料做 G0 provisional；正式 G0 应在最终统一语料（含可能的 gold-enriched 变更）上核实后再作 Go/No-Go。G1 的前置诊断只能用训练/验证与 FRAMES-dev，最终测试题不用于决定语料、过滤规则或超参数。
+若 G1 尚未完成，可先复用旧语料做 G0 provisional；正式 G0 应在统一的 TFDS Wikipedia 正式语料上核实后再作 Go/No-Go。G1 的前置诊断只能用训练/验证与 FRAMES-dev，最终测试题不用于决定语料、过滤规则或超参数。
 
 ## 5. 尚需确认的实现决定
 
-- 根据 FRAMES-dev 的缺页清单评估同日源 dump 的非定向修复。若采用 v2 的定向补入方案，使用独立的 gold-enriched 语料与索引，冻结允许的数据来源和文章 revision，并保留自然语料的对照曲线。裁判部署需确认独立 GPU 窗口和 NAS 配额。
+- FRAMES-dev 的 100 条人工盲评分在后续 Reader 生成之后校准。L3 的问题改写和资源安排按其独立协议执行。
 - 正式 G0 的初定 10% 门槛及 GPU 运行窗口仍按正式方案与用户授权执行。

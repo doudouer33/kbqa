@@ -1,4 +1,4 @@
-"""Convert one verified Wikimedia Parquet shard into a resumable JSONL shard."""
+"""Convert verified Wikipedia articles into resumable 100-word JSONL shards."""
 
 import argparse
 import hashlib
@@ -28,6 +28,13 @@ def segment(source, expected_sha256, target):
     }
     if file_sha256(source) != expected_sha256:
         raise ValueError(f"Source shard checksum mismatch: {source}")
+    with parquet.ParquetFile(source) as source_file:
+        batches = source_file.iter_batches(batch_size=512, columns=["id", "url", "title", "text"])
+        rows = (article for batch in batches for article in batch.to_pylist())
+        return write_segment(target, identity, rows, source_file.metadata.num_rows)
+
+
+def write_segment(target, identity, rows, expected_articles):
     if target.exists():
         manifest = json.loads((target / "manifest.json").read_text(encoding="utf-8"))
         if any(manifest.get(key) != value for key, value in identity.items()):
@@ -45,36 +52,36 @@ def segment(source, expected_sha256, target):
         article_ids = staged / "article_ids.txt"
         passages = collection / "passages.jsonl"
         article_count = passage_count = short_count = empty_count = word_count = 0
-        source_file = parquet.ParquetFile(source)
-        batches = source_file.iter_batches(batch_size=512, columns=["id", "url", "title", "text"])
-        with passages.open("w", encoding="utf-8") as output, article_ids.open("w", encoding="utf-8") as ids:
-            for batch in batches:
-                for article in batch.to_pylist():
-                    article_id = article["id"]
-                    if not isinstance(article_id, str) or not article_id.isascii() or not article_id.isdigit():
-                        raise ValueError(f"Invalid Wikimedia article ID in {source}")
-                    if not all(isinstance(article[field], str) and article[field]
-                               for field in ("url", "title")) or not isinstance(article["text"], str):
-                        raise ValueError(f"Missing article fields for {article_id} in {source}")
-                    ids.write(f"{article_id}\n")
-                    article_count += 1
-                    words = article["text"].split()
-                    word_count += len(words)
-                    empty_count += not words
-                    short_count += bool(len(words) % WORDS_PER_PASSAGE)
-                    for start in range(0, len(words), WORDS_PER_PASSAGE):
-                        paragraph = start // WORDS_PER_PASSAGE
-                        document = {
-                            "id": f"{SNAPSHOT}:{article_id}:{paragraph:06d}",
-                            "article_id": article_id,
-                            "title": article["title"],
-                            "url": article["url"],
-                            "contents": " ".join(words[start:start + WORDS_PER_PASSAGE]),
-                        }
-                        output.write(json.dumps(document, ensure_ascii=False, separators=(",", ":")) + "\n")
-                        passage_count += 1
-        if article_count != source_file.metadata.num_rows:
-            raise ValueError(f"Article count mismatch in {source}")
+        with (
+            passages.open("w", encoding="utf-8") as output,
+            article_ids.open("w", encoding="utf-8") as ids,
+        ):
+            for article in rows:
+                article_id = article["id"]
+                if not isinstance(article_id, str) or not article_id.isascii() or not article_id.isdigit():
+                    raise ValueError(f"Invalid Wikipedia article ID for {target}")
+                if not all(isinstance(article[field], str) and article[field]
+                           for field in ("url", "title")) or not isinstance(article["text"], str):
+                    raise ValueError(f"Missing article fields for {article_id} in {target}")
+                ids.write(f"{article_id}\n")
+                article_count += 1
+                words = article["text"].split()
+                word_count += len(words)
+                empty_count += not words
+                short_count += bool(len(words) % WORDS_PER_PASSAGE)
+                for start in range(0, len(words), WORDS_PER_PASSAGE):
+                    paragraph = start // WORDS_PER_PASSAGE
+                    document = {
+                        "id": f'{identity["snapshot"]}:{article_id}:{paragraph:06d}',
+                        "article_id": article_id,
+                        "title": article["title"],
+                        "url": article["url"],
+                        "contents": " ".join(words[start:start + WORDS_PER_PASSAGE]),
+                    }
+                    output.write(json.dumps(document, ensure_ascii=False, separators=(",", ":")) + "\n")
+                    passage_count += 1
+        if article_count != expected_articles:
+            raise ValueError(f"Article count mismatch for {target}")
         manifest = {
             **identity,
             "articles": article_count,

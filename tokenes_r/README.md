@@ -8,9 +8,9 @@ TokenES-R：检索预算路由的稳健监督实验（v2）。在 `kbqa/` 仓库
 
 - 预算：`0, 1, 2, 4, 8, 16, 32, 64`。
 - 主 Reader：Qwen2.5-14B-Instruct，温度 0；7B 作 G0 对照及 E4 泛化。
-- 正式语料：Wikipedia `20231101.en`，约 100 词分段，Pyserini BM25。
+- 正式语料：FRAMES 原实验的 TFDS Wikipedia `20230601.en/1.0.0` 官方英文语料，五个数据集统一检索，约 100 词分段，Pyserini BM25。
 - 数据集：NQ、TriviaQA、HotpotQA、MuSiQue、FRAMES。FRAMES 使用用户批准的 [项目内划分](frames_split_v1.json)，其余数据按正式方案隔离训练、试点和测试。
-- 主评价：正确率–实际输入 token 曲线；EM/F1、输出 token、延迟另报。
+- 主评价：五个数据集统一基于标准答案计算 Acc、EM、F1。主结果用 Acc–实际输入 token 曲线，输出 token 和延迟另报。保留 FRAMES-dev 的 100 条人工评分校准与独立的 L3 问题改写。
 
 ## 文档入口
 
@@ -22,7 +22,8 @@ TokenES-R：检索预算路由的稳健监督实验（v2）。在 `kbqa/` 仓库
 | `P3_PROTOCOL.md` | 200 题 provisional 预试冻结设置和评分 |
 | [FRAMES_RUNBOOK.md](FRAMES_RUNBOOK.md) | FRAMES 样本划分、标注解析和 G0′ 复核命令 |
 | [G1_RUNBOOK.md](G1_RUNBOOK.md) | 正式语料资源、分段与可恢复的 Lucene 索引构建 |
-| [G1_DIAGNOSTIC.md](G1_DIAGNOSTIC.md) | 固定样本、BM25 前缀召回、快照缺页和 Reader 接入 |
+| [G1_TFDS_DIAGNOSTIC.md](G1_TFDS_DIAGNOSTIC.md) | 正式 TFDS 语料的固定前缀召回、新旧对照与时效性诊断 |
+| [G1_DIAGNOSTIC.md](G1_DIAGNOSTIC.md) | 旧 `20231101.en` 索引的历史固定样本诊断 |
 | `PROGRESS.md` | 实际环境、运行状态、结果及跨会话交接 |
 | `TokenES-R_v2_正式实验方案.md` | 用户提供的科学协议原文；按批准的调整同步 |
 | `README.md` | 项目概览与启动入口 |
@@ -115,4 +116,4 @@ E1 保留八类标签策略，包括同观测 DARS 式。E2 比较固定 k/上�
 
 ## 当前状态
 
-P3 的 200 题旧索引预试由用户确认通过数值条件，14B 翻转率为 16.5%。正式 G0 留待统一语料复核。G0′ 在冻结的 200 题 FRAMES-dev 上得到 Spearman 0.2132，未达初定门槛。G1 已完成自然索引工程验收和 1,000 题证据诊断。FRAMES 自然快照覆盖低于 90%，语料方案及 Reader 质量曲线待确认。结果见 [G1_DIAGNOSTIC.md](G1_DIAGNOSTIC.md) 和 [PROGRESS.md](PROGRESS.md)。
+P3 的 200 题旧索引预试由用户确认通过数值条件，14B 翻转率为 16.5%。正式 G0 留待统一语料复核。G0′ 在冻结的 200 题 FRAMES-dev 上得到 Spearman 0.2132，未达初定门槛。G1 完成 TFDS `20230601.en/1.0.0` 的语料及索引验收和冻结 1,000 题召回复跑。FRAMES-dev 直接标题覆盖 610/621（98.23%），超过 90% 门槛。Reader 质量曲线留待后续阶段。详见 [G1_TFDS_DIAGNOSTIC.md](G1_TFDS_DIAGNOSTIC.md) 和 [PROGRESS.md](PROGRESS.md)。

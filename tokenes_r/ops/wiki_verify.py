@@ -11,7 +11,7 @@ from time import perf_counter
 
 SOURCE_ARTICLES = 6_407_814
 SHARD_COUNT = 41
-PASSAGE_ID = re.compile(r"20231101\.en:([0-9]+):[0-9]{6}")
+PASSAGE_ID = re.compile(r"(?:20231101|20230601)\.en:([0-9]+):[0-9]{6}")
 BM25_K1 = 0.9
 BM25_B = 0.4
 
@@ -94,7 +94,8 @@ def benchmark(index, expected_docs, questions, output_dir):
                     match = PASSAGE_ID.fullmatch(hit.docid)
                     score = float(hit.score)
                     if (
-                        not match or raw["id"] != hit.docid or raw["article_id"] != match[1]
+                        not match or not hit.docid.startswith("20231101.en:")
+                        or raw["id"] != hit.docid or raw["article_id"] != match[1]
                         or not raw["title"] or not raw["url"] or not 1 <= len(raw["contents"].split()) <= 100
                         or not math.isfinite(score) or score > previous_score
                     ):

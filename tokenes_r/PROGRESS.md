@@ -1,12 +1,12 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-09（G1 自然语料证据覆盖与召回诊断完成）
+最后更新：2026-12-09（TFDS 语料、BM25 索引和冻结 1,000 题召回诊断完成）
 
 ## 1. 当前状态
 
-- 当前阶段：G1 已冻结 1,000 题并完成自然语料上的证据覆盖与召回诊断。FRAMES 自然覆盖 497/621（80.03%），低于 90% 门槛。语料处理方案、72B 裁判部署和 FRAMES-dev Reader 质量曲线待后续批准。用户已复核 P3 预试数值结果，14B 翻转 33/200（16.5%）。
-- 科学依据：TokenES-R_v2_正式实验方案.md，2026-12-05 版，2026-12-07 已同步工程与实验边界。
-- 实验状态：G0′ 在冻结的 200 道 FRAMES-dev 得到 Spearman 0.2132（95% CI 0.0786–0.3454），未达初定门槛。用户接受 G0′ 结果，按方案将复杂层按题型区分，弱化层内逐题分配主张。G1 语料、索引和 top-64 工程验收已完成。
+- 当前阶段：TFDS Wikipedia `20230601.en/1.0.0` 全量下载已校验。按同一标题规则复算，冻结 FRAMES-dev 的覆盖从旧语料 492/621（79.23%）增至 610/621（98.23%），已通过 90% 门槛。完整 BM25 索引和冻结 G1 的 1,000 题 Top-64 与八档召回均已完成。五个数据集统一使用标准答案 Acc、EM、F1，FRAMES-dev 后续保留 100 条人工评分校准。L3 的 72B 问题改写单独安排。
+- 科学依据：TokenES-R_v2_正式实验方案.md，2026-12-05 版，2026-12-09 已同步用户批准的统一语料与评价协议。
+- 实验状态：G0′ 在冻结的 200 道 FRAMES-dev 得到 Spearman 0.2132（95% CI 0.0786–0.3454），未达初定门槛。用户接受 G0′ 结果，按方案将复杂层按题型区分，弱化层内逐题分配主张。旧 `20231101.en` 索引及召回已验收，历史 FRAMES 覆盖为 497/621（80.03%），其中直接标题为 492/621（79.23%）。
 - 已完成：独立的 G0 预试 CLI、数据与排列、薄适配器、增量 journal、评分及统计。P1 的 HTTP 测试仅连接本机临时模拟服务，使用合成题和合成响应。
 
 | 项目 | 状态 |
@@ -17,8 +17,8 @@
 | P3：G0 provisional 预试 | PROVISIONAL_NUMERIC_PASS / 7B_RESTORED |
 | G0 正式复核 | NOT_RUN |
 | G0′ FRAMES | COMPLETE / BELOW_THRESHOLD |
-| G1 正式语料 | CORPUS_READY / BM25_TOP64_PASS |
-| G1 证据覆盖与召回诊断 | COMPLETE / FRAMES_COVERAGE_BELOW_THRESHOLD |
+| G1 正式语料 | TFDS_VERIFIED / BM25_TOP64_PASS |
+| G1 证据覆盖与召回诊断 | TFDS_FRAMES_COVERAGE_PASS / RETRIEVAL_DIAGNOSIS_COMPLETE |
 | G1 Reader 质量与正式判定 | NOT_RUN |
 | G2-A / G2-B / G2-C | NOT_RUN |
 | 全量实验 | NOT_AUTHORIZED |
@@ -36,7 +36,7 @@
 
 | 资源 | 实测与复用决策 |
 | --- | --- |
-| 正式 `wikimedia/wikipedia` `20231101.en` + Pyserini BM25 | 在本机项目、用户可见的候选数据/缓存目录和 A800 用户 NAS/缓存目录中未找到可核实的 dump、分段语料或正式索引。已检查的本机 Python 环境及 A800 `vllm061` 均无 Pyserini/Pyjnius。本机 PATH 无 Java，旧 Elasticsearch 自带 OpenJDK 15.0.1，另需核对正式锁定版本的 Java/Python 依赖。正式 G0 检索尚不可用。 |
+| P0 当时的正式语料候选 `wikimedia/wikipedia` `20231101.en` + Pyserini BM25 | 在本机项目、用户可见的候选数据/缓存目录和 A800 用户 NAS/缓存目录中未找到可核实的 dump、分段语料或正式索引。已检查的本机 Python 环境及 A800 `vllm061` 均无 Pyserini/Pyjnius。本机 PATH 无 Java，旧 Elasticsearch 自带 OpenJDK 15.0.1，另需核对正式锁定版本的 Java/Python 依赖。正式 G0 检索尚不可用。 |
 | 旧 HotpotQA BM25 | 本机 `raw_data/hotpotqa/wikpedia-paragraphs/`（约 1.5 GiB）。`download/raw_data.sh` 指向 Stanford 的 `enwiki-20171001-pages-meta-current-withlinks-abstracts`；`retriever_server/build_index.py` 将一篇摘要的句子拼为一条文档，title/正文用 English analyzer。ES 7.10.2 本地 `elasticsearch-7.10.2/data/nodes/0/indices/-haaVa3LTPuOLKELkUdPgQ/0/index`，索引名 `hotpotqa` 由元数据及历史日志确认。用自带 Lucene 8.7.0 `DirectoryReader` 只读打开 `segments_9`，实测 5,233,329 条有效文档。 |
 | 旧 DPR Wiki | `raw_data/wiki/psgs_w100.tsv`（约 13 GiB），本机 Elasticsearch 的 `wiki` 索引 UUID `kBomwArwSMSYwDt7MwYXkA`，同法读取 `segments_14` 得到 21,015,324 条。该语料是旧 DPR 分段语料。 |
 | 旧服务和缓存 | 本机 `127.0.0.1:8000`（Retriever）和 `:9200`（ES）均拒绝连接，旧共享服务没有启动或改动。`retriever_server/serve.py` 提供 `POST /retrieve/`；旧 HotpotQA 正式配置使用 `corpus_name=hotpotqa`、`document_type=title_paragraph_text`。包装层按文本去重并按分数排序后截断，返回 source ID、标题、正文和 `score`，未显式保留 Elasticsearch 命中原始 rank。旧 train-5000 k=8 的 `contexts.jsonl` 有 5,000 个 qid，其中 4,768 个有 8 段，覆盖拟议的 200 题中的 13 题。其 `raw_contexts` 只含旧过滤后的有序标题和正文，可用作历史格式参考，缺少完整且有分数、原始排名和 ID 的检索缓存。 |
@@ -62,7 +62,7 @@
 
 ## 3. P1 实现与待冻结设置
 
-1. **训练题与检索。** 使用原始 `hotpot_train_v1.1.json`，按 qid 排序后以 seed 42 无放回采样。一次 ES `_search` 读取旧 HotpotQA 2017 索引的有序 top-8，按索引 UUID 预查身份。查询仅匹配正文，保留 ES 原始命中顺序和分数。短列表、重复 ID、重复正文和检索错误单列。预试固定标记 `provisional`。G1 后用 20231101.en 和 Pyserini BM25 的最终设置复核正式 G0。
+1. **训练题与检索。** 使用原始 `hotpot_train_v1.1.json`，按 qid 排序后以 seed 42 无放回采样。一次 ES `_search` 读取旧 HotpotQA 2017 索引的有序 top-8，按索引 UUID 预查身份。查询仅匹配正文，保留 ES 原始命中顺序和分数。短列表、重复 ID、重复正文和检索错误单列。预试固定标记 `provisional`。G1 后用最终确认的统一语料和 Pyserini BM25 复核正式 G0。
 2. **排列与 Prompt 候选。** order_id=0 为原序，其余三次根据全局 seed、问题键和 k 派生逐题 seed 后取互异排列。两个 Reader 共享段落和排列。候选 `g0-en-v1-candidate` 引导 Reader 依据英文段落简短推理，末行只给 `Final answer: <answer>`。不提供示例，段落只标输入位置，避免原始排名或分数给出额外线索。P2 检查输出格式稳定性。
 3. **解码与成本候选。** 非流式 completions，`temperature=0, top_p=1, n=1, max_tokens=256`，本机用各 Reader 的 chat template 生成并保存所提交的 token ID。256 是给简短推理与答案的候选上限，P2 检查是否截断。按各引擎配置校验上下文上限，默认 32768，完整保留段落。客户端默认超时 90 秒、并发 1，适合小批工程排查。记录 usage、客户端延迟、请求活跃时间吞吐量和缓存计数（有则记录）。两端的实际模型上限、服务版本、解码与缓存设置需核实后冻结。
 4. **评分候选。** 只提取唯一的非空 `Final answer:` 末行，随后按 v2 做归一化子串 Acc，直接复用旧 HotpotQA 归一化、EM、F1。格式失败、截断、超长、异常结束、API 失败及 token 计数冲突均保留状态、不给 Acc。用四次合法 Acc 齐备的问题做翻转率分母，同时报告完整预期题数、观测数及各状态分母。格式错误先排除，以便 P2 区分协议遵守和回答质量，P2 后先定口径再跑预试。引擎 usage 缺失单列，合法答案可评分，但运行验收要求逐观测输入计数一致及输出计数齐全。
@@ -71,7 +71,7 @@
 ## 4. 阻塞与交接
 
 - **已确认的预试。** P2 和 P3 的实际评分、部署和结果见第 6 节及 [P3_PROTOCOL.md](P3_PROTOCOL.md)。
-- **正式语料交接。** 已验收的索引在 PowerEdge 的 `/media/data/hnu2021/dengxin/tokenes-r/wiki-20231101.en/natural-v1/index`。本轮样本、检索和证据审计在 `tokenes_r/cache/g1-diagnostic-001/`，重放命令及补充语料方案见 [G1_DIAGNOSTIC.md](G1_DIAGNOSTIC.md)。正式 G0 依赖最终统一索引。
+- **正式语料交接。** 新语料根目录为 PowerEdge 的 `/media/data/hnu2021/dengxin/tokenes-r/wiki-tfds-20230601.en-v1/`。用 [G1_RUNBOOK.md](G1_RUNBOOK.md) 续传和复跑。旧 BM25 索引在 `/media/data/hnu2021/dengxin/tokenes-r/wiki-20231101.en/natural-v1/index`，旧固定样本、检索和证据审计在 `tokenes_r/cache/g1-diagnostic-001/`。正式 G0 等待新统一索引。
 - **FRAMES 复核。** [FRAMES_RUNBOOK.md](FRAMES_RUNBOOK.md) 给出冻结清单及 G0′ 的复核命令。G1 语料覆盖和设置选择限训练/验证与 FRAMES-dev。FRAMES-test 后续固定五折折外评估，E4 训练完全留出 FRAMES。
 - **可直接复查的命令。** 以下从本机仓库根执行。完整测试和 P2 启动命令见 README。
 
@@ -163,7 +163,7 @@ export G0_14B_RELEASE=qwen25-14b-p2-sha256:8db24b1e790d1fbce245500480bce7515ad65
 - 本次专用 18001 转发已取消，随后以 `ssh -S <本轮 control> -O exit a800` 关闭专用连接，远端 8003、本机 18001 均无监听。原 `18000:localhost:8002` 转发和私有 ES 19220 在线。ES、权重、数据、SQLite、诊断和所有日志均保留。14B 全启动和故障日志保存在 `tokenes_r/cache/p2-smoke-001-preflight/14b-vllm-full.log`，独立审计为 `14b-independent-audit.json`，恢复核验为 `7b-restored-service.json`、`7b-restored-remote.log` 及 `manual-7b-recovery.log`。
 - **P2 未通过（14B 推理故障）。** 检索 5/5、有效主观测 21/40、同输入诊断 1/2。禁止用 14B 的部分成功记录估计完整题翻转率。200 题 G0、G1 和 G2 均未启动。
 
-正式 G0 配置暂不冻结。NAS 重试已验证 14B 关闭前缀缓存的运行方式及故障转储隔离。14B 的 5 条格式失败保留原始输出和评分状态。下一轮宜先定稿更明确要求换行的共享 Prompt，并在独立 run 中用固定样本验证，保持 `temperature=0`、`top_p=1`、`max_tokens=256`、并发 1 和完整题翻转率候选口径。正式 G0 使用 Wikipedia `20231101.en` 与 Pyserini BM25，另行确认 200 题清单及 14B 翻转率初定 10% 门槛。
+正式 G0 配置暂不冻结。NAS 重试已验证 14B 关闭前缀缓存的运行方式及故障转储隔离。14B 的 5 条格式失败保留原始输出和评分状态。下一轮宜先定稿更明确要求换行的共享 Prompt，并在独立 run 中用固定样本验证，保持 `temperature=0`、`top_p=1`、`max_tokens=256`、并发 1 和完整题翻转率候选口径。当时计划使用 Wikipedia `20231101.en` 与 Pyserini BM25 复核正式 G0，另行确认 200 题清单及 14B 翻转率初定 10% 门槛。
 
 ## 6. 会话日志（追加，保留历史）
 
@@ -425,6 +425,23 @@ bash tokenes_r/cache/p2-prompt-005/observe.command.sh --sample-size 200 --output
 - `python -m tokenes_r.ops.g1_reader_preflight` 使用 P3 当前本机 tokenizer 及模拟 transport，退出 0。两模型在 1,000 题 k=0 与 k=64 均未超过输入预算，最大输入分别为 177 和 14,487 tokens。V4、P3 解码和末行评分的缓存接入已核验。Qwen2.5-72B-Instruct 官方 BF16 权重清单 37 片／135.4 GiB，PowerEdge 与 A800 已查模型目录未找到可用副本，当前 A800 显存无法运行计划的 TP=4。100 条 FRAMES-dev 人工盲校准方案待生成后实施。真实 Reader、裁判及 G2 均未运行。
 - 验证包含 `python -m unittest discover -s tokenes_r/tests -v` 16 项、`py_compile`、`bash -n` 与 `git diff --check`，均退出 0。另用原始训练数据核对 471 条 HotpotQA 句级证据，独立从缓存复算 8,000 个前缀，验证 64,000 条命中、题键及缓存复用。`independent-audit.log`、`offline-replay.log` 和 `artifacts.sha256` 留存于本轮目录。本次 Git 范围为 `tokenes_r/` 的诊断代码、固定 ID 清单和文档。
 - 复查可直接执行 `cd tokenes_r/cache/g1-diagnostic-001 && sha256sum -c artifacts.sha256`。正式 G1 仍待决定语料方案并完成 FRAMES-dev 质量曲线。G0 正式复核和 G2 维持当前 gate 顺序。
+
+### 2026-12-09 — TFDS Wikipedia 20230601.en 官方来源与续跑
+
+- 用户确认正式统一语料为 FRAMES 原实验采用的 TFDS Wikipedia `20230601.en/1.0.0`。五组复用同一索引。主 Acc 和辅助 EM/F1 均基于标准答案。保留 FRAMES-dev 后续 100 条人工评分校准及 L3 独立改写。
+- PowerEdge 实测 `gs://tfds-data/datasets/wikipedia/20230601.en/1.0.0/` 的匿名对象清单返回 200，首片固定 generation Range 返回 206。完整英文 `train` 含 256 个 TFRecord、6,672,479 条、21,454,952,088 字节。逐对象固定 generation、长度、MD5 和 CRC32C。已冻结的清单及元数据哈希见 [G1_RUNBOOK.md](G1_RUNBOOK.md)。
+- 迁移前 PowerEdge 的 `/media/data` 为 XFS，实测可用 467,555,360,768 字节（约 436 GiB）。仓库所在 `/media/hnu` 同期可用约 84 GiB。根据用户最终指定，将新语料目录从 `tokenes_r/cache/` 迁到 `/media/data/hnu2021/dengxin/tokenes-r/wiki-tfds-20230601.en-v1/`，迁移前后核对 83 个文件的 SHA-256，通过后就地续传。旧语料、旧索引和历史实验目录留存。
+- 启动 `python3 -m tokenes_r.ops.wiki_tfds_download "$G1_ROOT" --workers 12`，已验证中断后的 Range 回续。17:12 台北时间实测收到 2,388,490,708 字节（11.13%），24/256 片完成 MD5 校验，前 65.7 秒吞吐 2.57 MiB/s。17:24 实测 4,404,138,264 字节（20.53%），48/256 片完成；196 秒内平均 2.82 MiB/s。下载日志位于新语料目录。
+- 下载在 171/256 片、14,841,771,665 字节时因连接中断退出，保留已验收和部分下载的文件。18:37 用独立分片重试及续传恢复。19:02 实测 19,253,813,260 字节（89.74%）、226/256 片校验完成，约 9 分钟平均 2.81 MiB/s。
+- 复用旧 G1 100 词段落规则和同一 BM25 参数。首个完整官方 TFRecord 核对 GCS MD5、读取 25,963 条。合成 smoke 中旧 Parquet 与新 TFDS 入口除快照前缀外产物字节一致，验证尾段、空文、恢复、未过覆盖门槛时拒绝建索引、Lucene CheckIndex 及 Top-64 记录。日志目录 `/tmp/tokenes-r-tfds-smoke.zzfYaH`。既有 `python -m unittest discover -s tokenes_r/tests -v` 的 16 项测试全部通过。旧缓存直接标题复算为 492/621、按题出现次数 501/638；对照代码用相同输入验证 240 个变化值均为 0，并输出 PNG（`/tmp/tokenes-r-tfds-compare.u9NsDh`）。
+- 19:14:33 台北时间，全部 256 个 TFRecord 及 3 个元数据对象通过官方长度和 MD5 校验，下载程序退出 0。全量本地 `source-sha256.txt` 的 SHA-256 为 `6f3eb5630a98bf093c1fef6f2e4f5e00a81aac0965193288fc42f3f402a04e2c`。下载后 `/media/data` 仍有约 416 GiB 可用。
+- 19:14:59 完成 256 片和 6,672,479 篇正文的逐片哈希与标题扫描。FRAMES-dev 的唯一金标准定位符覆盖从 492/621（79.23%）增至 610/621（98.23%），提升 19.00 个百分点。逐题去重出现次数从 501/638 增至 627/638。全覆盖／部分／零覆盖为 189／11／0 题。新旧使用相同的直接标题规则。金标准定位符和快照内容保留原样。
+- 90% 覆盖门槛通过后启动完整分段及索引。源码、运行命令和路径见 [G1_RUNBOOK.md](G1_RUNBOOK.md)。结果保存在 `tokenes_r/cache/g1-tfds-20230601.en-001/`，`coverage_gate.json` 的 SHA-256 为 `5784ce68a6ee5a537b945e96fcacfeaa145f4f942283f59e292d788601e9f4ab`。Reader、正式 G0、G2 及全量实验处于后续阶段。
+
+- 构建首批 4 个分组后切换到 6 个低优先级进程，复用已索引分组。19:35:20 完成索引验收，恢复阶段耗时 954.19 秒、退出 0。共 6,672,479 篇、3,262,885,004 词、35,999,505 段，段落 JSONL 为 26,868,676,248 字节。单一索引包含 64 个 Lucene 段、0 删除。Lucene `CheckIndex` 用时 132.75 秒、退出 0；索引文件清单 SHA-256 为 `0ac61d605e0731aabb1b4df27663394a1b2295c719416c6653c4fb0598ef297d`。验收后 `/media/data` 约 354 GiB 可用。
+- 19:39:55 完成 1,000 道题的 Top-64 及双语料诊断。SQLite 恰好 1,000 条尝试、每题一次，64,000 条命中均通过校验。`wiki_tfds_retrieval --resume` 退出 0，新增 0 条，同一检索导出 SHA-256 一致。新检索导出 SHA-256 为 `654a37979e93edf804e7b73ee52ddc2aa03e3f900f00b5ed9e9223e6b86c7185`。旧索引清单及旧检索导出原 SHA-256 核对通过。独立审计复算新、旧各 8,000 个前缀及各分母，并核对冻结题目文件、空白静态检查和 16 项单元测试。在本轮运行目录执行 `sha256sum -c artifacts.sha256` 可复核落盘产物。图表和对照见 [G1_TFDS_DIAGNOSTIC.md](G1_TFDS_DIAGNOSTIC.md)。
+- 新语料 k=16→64 的证据召回收益依次为 NQ +16.00、TriviaQA +4.00、HotpotQA +12.25、MuSiQue +6.54、FRAMES-dev +11.76 个百分点。FRAMES-dev 在 k=64 的文章召回为 227/638（35.58%），标准答案命中 53/200（26.5%）。MuSiQue k=64 的答案命中从 42.0% 降到 38.5%。保留全部固定题目。
+- 正式 G1 还需 Reader 质量曲线。本轮结束于证据召回诊断，未启动 Reader 生成、正式 G0、G2 或全量实验。复跑命令和各产物路径见 [G1_RUNBOOK.md](G1_RUNBOOK.md)。
 
 ### 后续会话记录模板
 
