@@ -1,6 +1,6 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-10（正式 G0 与 G1 Reader 完成，人工盲评待完成）
+最后更新：2026-12-10（FRAMES-dev Pipeline 与评分审计完成，人工盲评待完成）
 
 ## 1. 当前状态
 
@@ -539,6 +539,12 @@ bash tokenes_r/cache/p2-prompt-005/observe.command.sh --sample-size 200 --output
 - 两轮生成均通过冻结缓存、SQLite 完整性、精确输入 token 与原始响应重算；G1 校准盲表、PNG 和文件哈希通过核验。G2 和全量实验未启动。
 
 - 最终验证：`python -m unittest discover -s tokenes_r/tests -v` 在已验收 CPU 环境退出 0（19 项）。`sha256sum -c tokenes_r/cache/g1/g1-reader-tfds-001/artifacts.sha256` 和 `git diff --check -- tokenes_r` 均退出 0。独立比较 P3 与正式 G0 的 800 个排序槽位及 G1 的 1,600 个原序唯一键，均通过。实际保护日志、服务核验、速率采样和单测输出位于忽略目录 `tokenes_r/cache/formal-reader-tfds-shared-001-ops/20261209T161627Z/`。
+
+### 2026-12-10 — FRAMES-dev Pipeline 与评分审计
+
+- [Markdown 审计报告](FRAMES_DEV_PIPELINE_AUDIT.md)收录冻结 dev 中 30 道固定随机样本、k=0/8/64 的 90 条完整缓存输出及两档金标准文章首命中。200 道题的 TSV 问题和答案逐字一致，答案长度中位数 2 词，完整句子 32/200，数值答案 87/200。
+- 本机 CPU 离线对比原始 TSV、运行 manifest、已缓存请求与响应、固定 TFDS 召回及质量 CSV。1,600 个唯一键的输入前缀、答案提取和 Acc/EM/F1 均吻合，1 条格式错误、4 条输出到限按冻结规则计零分。抽样发现数值等价、全名和释义被字面 Acc 漏判，以及错误答案因包含 gold 字串被判对。语义偏差的净方向有待人工盲评。
+- 本轮使用已有缓存完成审计，未调用 GPU 或 LLM，也未启动新实验。
 
 ### 后续会话记录模板
 
