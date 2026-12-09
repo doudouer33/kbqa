@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+# Run from the repository root after CPU preflight.
+ops=tokenes_r/cache/formal-reader-tfds-shared-001-ops
+output=${1:?prepared comparison run directory required}
+window=${2:?14B recovery timer in seconds required}
+[[ "$window" =~ ^[0-9]+$ ]] && (( window > 900 ))
+other_pid=${3:?observed independent GPU process ID required}
+[[ "$other_pid" =~ ^[1-9][0-9]*$ ]]
+repo=$PWD
+export CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 TOKENIZERS_PARALLELISM=false
+export PYTHONPATH="$repo:/tmp/tokenes-r-p1-deps.s6ohAo${PYTHONPATH:+:$PYTHONPATH}"
+reader_python=/media/data/conda/dengxin/vllm/bin/python
+remote_base=/nas/luoyichen/vllm-deploy/tokenes_r
+suffix=$(date -u +%Y%m%dT%H%M%SZ)
+remote_session="tokenes-r-prompt-gpu3-$suffix"
+remote_reader="tokenes-r-prompt-14b-$suffix"
+switch_dir="$remote_base/$remote_session"
+run_dir="$remote_base/$remote_reader"
+local_audit="$output/gpu-$suffix"
+mkdir "$local_audit"
+ssh_options=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=8)
+remote=(ssh -S none -o ClearAllForwardings=yes "${ssh_options[@]}" a800)
+control_dir="$(mktemp -d /tmp/tokenes-formal.XXXXXX)"
+switch_requested=0
+verify_script=tokenes_r/cache/p2-prompt-005/verify-reader.py
+
+cleanup() {
+    local code=$? status=
+    trap - EXIT INT TERM HUP
+    if (( switch_requested )); then
+        "${remote[@]}" "touch '$switch_dir/cleanup.request'" || true
+        for _ in {1..100}; do
+            status=$("${remote[@]}" "if test -f '$switch_dir/7b-restore.status'; then cat '$switch_dir/7b-restore.status'; elif test -f '$switch_dir/exit.status'; then printf not_switched; fi") || true
+            [[ -z "$status" ]] || break
+            sleep 4
+        done
+        printf '%s\n' "$status" > "$local_audit/7b-restore.status"
+        "${remote[@]}" "cat '$switch_dir/switch.log'; ss -H -ltnp '( sport = :8002 or sport = :8003 )'"             > "$local_audit/recovery.log" 2>&1 || code=1
+        "${remote[@]}" "cat '$run_dir/vllm.log'" > "$local_audit/14b-vllm.log" 2>&1 || true
+        if [[ "$status" == restored || "$status" == not_switched ]]; then
+            "$reader_python" "$verify_script" 7b > "$local_audit/7b-restored-service.json" || code=1
+            rg -q 'enable_prefix_caching=.*False' "$local_audit/7b-restored-service.json" || code=1
+        else
+            code=1
+        fi
+    fi
+    if [[ -S "$control_dir/control" ]]; then
+        ssh -S "$control_dir/control" "${ssh_options[@]}" -O exit a800             >> "$local_audit/tunnel.log" 2>&1 || code=1
+    fi
+    rmdir "$control_dir" || true
+    [[ -z "$(ss -H -ltn '( sport = :18001 )')" ]] || code=1
+    printf "exit=%s audit=%s\n" "$code" "$local_audit"
+    exit "$code"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+test "$(grep -c ': OK$' "$ops/14b-checkpoint-verify.log")" -eq 18
+test -z "$(ss -H -ltn '( sport = :18001 )')"
+test -s "$output/input_profile.json"
+test -s "$output/manifest.json"
+"$reader_python" "$verify_script" 7b > "$local_audit/7b-before-service.json"
+rg -q 'enable_prefix_caching=.*False' "$local_audit/7b-before-service.json"
+"${remote[@]}" "set -eu; umask 077; mkdir '$switch_dir' '$run_dir'; printf '%s\n' '$other_pid' > '$switch_dir/gpu3-other-pid'"
+for file in start-14b-nas.command.sh switch-gpu3.command.sh; do
+    sed "s/tokenes-r-formal-14b-tfds-001/$remote_reader/g" "$ops/$file" |
+        "${remote[@]}" "umask 077; cat > '$switch_dir/$file'; bash -n '$switch_dir/$file'"
+done
+"${remote[@]}" "umask 077; cat > '$run_dir/p2_nas_reader.py'" < "$ops/p2_nas_reader.py"
+"${remote[@]}" "umask 077; printf '%s\n' '$window' > '$switch_dir/window-seconds'; tmux display-message -p -t qwen25-8002:0.0 '#{pane_pid}' > '$switch_dir/7b.expected-pid'"
+"${remote[@]}" "cd '$switch_dir' && bash switch-gpu3.command.sh --check" > "$local_audit/switch-preflight.log"
+switch_requested=1
+"${remote[@]}" "tmux new-session -d -s '$remote_session' -c '$switch_dir' 'exec bash switch-gpu3.command.sh'"
+ssh -fNT -M -S "$control_dir/control" "${ssh_options[@]}" -o ExitOnForwardFailure=yes     -L 127.0.0.1:18001:127.0.0.1:8003 a800
+ready=0
+for i in {1..100}; do
+    if curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:18001/health >/dev/null 2>&1; then
+        ready=1
+        break
+    fi
+    if (( i % 5 == 0 )); then
+        "${remote[@]}" "test ! -e '$switch_dir/exit.status'" || break
+    fi
+    sleep 2
+done
+test "$ready" -eq 1
+"$reader_python" "$verify_script" 14b > "$local_audit/14b-ready.json"
+rg -q 'enable_prefix_caching=.*False' "$local_audit/14b-ready.json"
+
+stage() {
+    local phase=$1 attempt rc
+    for attempt in 1 2 3; do
+        rc=0
+        /usr/bin/time -f 'wall_seconds=%e exit=%x' \
+            "$reader_python" -m tokenes_r.ops.prompt_compare --output "$output" "--$phase" \
+            > "$local_audit/$phase-$attempt.log" 2>&1 || rc=$?
+        if [[ "$rc" != 2 ]]; then return "$rc"; fi
+        if (( attempt < 3 )); then
+            curl --noproxy '*' -fsS --max-time 8 http://127.0.0.1:18001/health
+        fi
+    done
+    return 2
+}
+
+stage pilot
+stage generate
