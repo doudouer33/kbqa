@@ -1,6 +1,6 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-11（V6 G0 复核及 G2 试点扰动已完成输入预检）
+最后更新：2026-12-11（V6 G0 正式复核运行中，G2 扰动等待 G0 判定）
 
 ## 1. 当前状态
 
@@ -15,7 +15,7 @@
 | P1：G0 最小闭环实现 | DONE |
 | P2：Smoke test | PROMPT_V4_PASS / 7B_RESTORED |
 | P3：G0 provisional 预试 | PROVISIONAL_NUMERIC_PASS / 7B_RESTORED |
-| G0 正式复核 | PASS / 27_OF_200_14B_FLIPS |
+| V4 G0 正式复核 | PASS / 27_OF_200_14B_FLIPS |
 | G0′ FRAMES | COMPLETE / BELOW_THRESHOLD |
 | G1 正式语料 | TFDS_VERIFIED / BM25_TOP64_PASS |
 | G1 证据覆盖与召回诊断 | TFDS_FRAMES_COVERAGE_PASS / RETRIEVAL_DIAGNOSIS_COMPLETE |
@@ -24,6 +24,8 @@
 | V4/V5/V6 Reader Prompt 配对对照 | 900_OF_900 / 300_NEW_V6 / 7B_RESTORED |
 | V6 正式统一 Reader Prompt | FROZEN |
 | V6 五数据集八档原序基线 | COMPLETE / 8000_SCORED / 300_V6_REUSED |
+| V6 G0 正式复核 | 439/800 已评分，其中新增 239/600，判定待完成 |
+| G2 试点扰动生成 | 44,000 条输入计划已验收，达标后自动接续 |
 | G2-A / G2-B / G2-C | NOT_RUN |
 | 全量实验 | NOT_AUTHORIZED |
 
@@ -628,3 +630,4 @@ cat tokenes_r/cache/formal-v6-original-002/execution.*/execute.log
 - 用户授权在卡 0 服务空闲时关闭。两次核验运行、等待和换出队列均为零，无活动连接，生成成功计数稳定为 5,040。02:08:46（UTC+8）仅向已核验的 PID `3156646` 发 TERM，02:09:32 原设置的共享 7B 在卡 3 的 8002 健康，pane PID `3200499`。卡 3 上第三方进程仍保留 2,143 MiB。运维记录见 `formal-v6-g0-g2-001-logs.N41ZZP/gpu0-idle-move.log`。
 - 600 条 G0 新输入为 852,501 token，预计活跃请求 17.30 分钟。若通过，余下 35,400 条为 141,288,772 token，估计 23.03 小时。估计使用实际 V6 chat token 和 7,700 条同数据集、同 k 的 V6 串行请求延迟。根据约 23.32 小时活跃请求估计设 26 小时固定总窗口，含 450 秒服务恢复预留，不滚动延长。到期先结束请求并保留断点。
 - GPU 批次由本机 tmux `tokenes-r-v6-g0-g2-001` 和 A800 tmux `tokenes-r-prompt-gpu3-20261210T181117Z` 保护。窗口从 12 月 11 日 02:11:36 至 12 月 12 日 04:11:36（UTC+8），本机将 04:04:06 设为最迟交接恢复的时间，开始请求前另查剩余时间。保护进程通过核验后切出卡 3 的共享 7B。逐条预测保存至运行 SQLite，日志位于 `gpu-20261210T181117Z/`。GPU 退出后 tmux 自动独立运行 CPU 审计并记录退出状态。
+- 02:19:16（UTC+8）结束会话前以只读 SQLite 核实。15 条串行试跑已纳入正式键，新增 G0 239/600 条均为正常状态，合计 439/800 条已评分。实测请求均值 1.653 秒，预计 02:29 完成 G0。若通过，预计 12 月 12 日 01:30 左右完成 G2 生成。会话结束后原 tmux 继续运行。可用 `tail -f tokenes_r/cache/formal-v6-g0-g2-001/gpu-20261210T181117Z/generate-1.log` 查看进度，并以 `g0_summary.json` 核实门槛。运行结束后核对 `gpu-window.exit.status`、`report.exit.status` 与运维目录下的 `7b-restore.status`。
