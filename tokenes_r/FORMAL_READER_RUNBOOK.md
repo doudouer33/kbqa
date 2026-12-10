@@ -1,4 +1,33 @@
-# 正式 G0 与 G1 Reader
+# 正式 Reader 操作清单
+
+## V6 正式原序基线
+
+用户于 2026-12-10 冻结 `reader-en-v6`。五个数据集各 200 题，使用已验收的 TFDS Wikipedia `20230601.en/1.0.0` 和同一缓存下的 Top-64。每题的八档均取缓存的 BM25 原序前缀。主 Reader 为 Qwen2.5-14B-Instruct，vLLM 0.6.1.post1、BF16、TP=1、eager、上下文 32,768、前缀缓存关闭。请求为 tokenizer 渲染 chat template 后的整数 token ID，`temperature=0`、`top_p=1`、`n=1`、`stream=false`、`max_tokens=256`，客户端超时 90 秒。
+
+`formal_original` 以 `(dataset, split, qid, reader, k, order_id=0)` 为键，指纹绑定 V6 正文、代码、依赖、Reader、部署启动文件、解码、评分、样本和检索缓存。读取 V6 对照 SQLite 前核对源 manifest、SQLite 与导出的文件哈希，逐条比对冻结样本和段落前缀、消息、token ID、结束原因、usage 与评分。导入的 300 条记录保留来源 run、指纹和尝试号。其余 7,700 个主观测同一观测键逐次落盘。诊断请求独立存储。
+
+从 `kbqa/` 根目录执行。`--prepare` 在首次创建运行时使用。受保护入口先核验指定的 GPU 3 第三方 PID、共享 7B 进程与空队列、部署文件，然后打开带恢复倒计时的 14B 窗口。每次启停生成独立 `gpu-*` 运维目录。以当次核实的 PID 和计算出的窗口替换参数。
+
+```bash
+set -euo pipefail
+umask 077
+export CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH="/tmp/tokenes-r-p1-deps.s6ohAo${PYTHONPATH:+:$PYTHONPATH}"
+reader_python=/media/data/conda/dengxin/vllm/bin/python
+run=tokenes_r/cache/formal-v6-original-002
+
+"$reader_python" -m tokenes_r.ops.formal_original --output "$run" --prepare
+bash tokenes_r/ops/prompt_compare_gpu.sh "$run" "$window_seconds" "$observed_other_gpu_pid" --formal-v6
+"$reader_python" -m tokenes_r.ops.formal_original --output "$run" --report
+MPLCONFIGDIR="$run/mpl-cache" /home/dengxin/miniconda3/envs/adaptiverag/bin/python \
+  -m tokenes_r.ops.formal_original_plot "$run"
+```
+
+首次主批次前对 40 个固定输入跑两轮串行及并发 2、4。串行两轮、候选并发与首轮串行需逐条完整输出一致，包括答案、结束原因、评分和 token。通过且比两轮串行都快的候选中选择实测耗时最短者，其余情况用串行。`concurrency.json` 与逐条诊断保存决定依据。中断后用同一受保护入口与运行目录继续，复用已验证的并发决定和已提交的终态记录。收到响应后、SQLite 提交前中断的请求可能重发。基础设施失败可补跑，格式错误和截断按既有协议计零分。完成时复核 7B 健康、模型、引擎、缓存及分词，关闭 14B 与专用 18001 转发。
+
+`--report` 复核 SQLite 与冻结配置、输入和评分后导出 `report.md`、`summary.json`、`quality_cost.csv` 及包含完整原始输出和答案的 `predictions.jsonl`。拒答沿用字面规则，以成功提取答案数为分母。延迟含 300 条历史请求的实测值，`summary.json` 另给新旧请求摘要。FRAMES 继续报告字符串 Acc、EM、F1，Judge 协议获批后可基于完整预测重评分。绘图入口根据已审计汇总生成五个数据集及整体的质量–实际输入 token 曲线。
+
+## 历史 V4 正式 G0 与 G1
 
 用户确认冻结 TFDS Wikipedia `20230601.en/1.0.0`，直接复用 `g1-tfds-20230601.en-001` 的 Top-64。索引、召回与覆盖的验收见 [G1 TFDS 诊断](G1_TFDS_DIAGNOSTIC.md)。
 

@@ -9,7 +9,11 @@ window=${2:?14B recovery timer in seconds required}
 other_pid=${3:?observed independent GPU process ID required}
 [[ "$other_pid" =~ ^[1-9][0-9]*$ ]]
 comparison=(-m tokenes_r.ops.prompt_compare --output "$output")
-if [[ $# -eq 4 ]]; then
+pilot=pilot
+if [[ $# -eq 4 && "$4" == --formal-v6 ]]; then
+    comparison=(-m tokenes_r.ops.formal_original --output "$output")
+    pilot=probe
+elif [[ $# -eq 4 ]]; then
     comparison=(-m tokenes_r.ops.prompt_compare_v6 --output "$output" --baseline "$4")
 elif [[ $# -ne 3 ]]; then
     exit 2
@@ -67,6 +71,20 @@ test "$(grep -c ': OK$' "$ops/14b-checkpoint-verify.log")" -eq 18
 test -z "$(ss -H -ltn '( sport = :18001 )')"
 test -s "$output/input_profile.json"
 test -s "$output/manifest.json"
+if [[ "$pilot" == probe ]]; then
+    /media/data/conda/dengxin/vllm/bin/python - "$ops" "$output" <<'PY'
+import sys
+from pathlib import Path
+from tokenes_r.g0 import sha256
+from tokenes_r.ops.formal_original import DEPLOYMENT_SHA, PROMPT, read_json
+
+ops, output = map(Path, sys.argv[1:])
+config = read_json(output / "manifest.json")["config"]
+if (config["prompt"] != PROMPT or config["deployment_sha256"] != DEPLOYMENT_SHA
+        or any(sha256(ops / name) != digest for name, digest in DEPLOYMENT_SHA.items())):
+    raise SystemExit("Frozen V6 deployment differs")
+PY
+fi
 "$reader_python" "$verify_script" 7b > "$local_audit/7b-before-service.json"
 rg -q 'enable_prefix_caching=.*False' "$local_audit/7b-before-service.json"
 "${remote[@]}" "set -eu; umask 077; mkdir '$switch_dir' '$run_dir'; printf '%s\n' '$other_pid' > '$switch_dir/gpu3-other-pid'"
@@ -110,5 +128,5 @@ stage() {
     return 2
 }
 
-stage pilot
+stage "$pilot"
 stage generate

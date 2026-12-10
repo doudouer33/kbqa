@@ -1,6 +1,6 @@
 # 统一 Reader Prompt 对照
 
-本页保留首轮 V4/V5 结果。三版本指标、逐题截断与拒答诊断见 [V6 追加对照](#v6-追加对照)。
+本页保留 V4/V5/V6 历史配对结果。用户于 2026-12-10 审阅后冻结 V6 作为正式统一 Reader Prompt。本次对照的 300 条 V6 观测经核验纳入 [五数据集八档原序基线](FORMAL_READER_RUNBOOK.md#v6-正式原序基线)。三版本指标、逐题截断与拒答诊断见 [V6 追加对照](#v6-追加对照)。
 
 从 G1 冻结的五个 200 题样本池中各抽 20 题。每组按 qid 排序后独立使用 Python seed 42 无放回抽取。FRAMES 使用 dev，其余为 train。每题以 BM25 原序比较 k=0、8、64 两版 Prompt，共 300 对。
 
@@ -68,7 +68,7 @@ FRAMES 的 k=0 有 4 对由错转对，Acc 差为 +20 个百分点（配对 boot
 
 ## V6 追加对照
 
-从上一轮的冻结产物原样读取 100 道题、缓存 Top-64 和 k=0、8、64 原序生成清单，复用全部 600 条 V4/V5。每题新增三个 V6 预算观测。沿用 Qwen2.5-14B-Instruct、Qwen chat template、同一 TFDS Wikipedia `20230601.en/1.0.0`、同一 Pyserini BM25 与段落前缀、单请求解码、temperature=0、top_p=1、max_tokens=256 及正式评分规则。三版的 system 文本是唯一改动的输入字段。所有 V6 的生成尝试独立保存。正式 Prompt 仍为 V4。
+从上一轮的冻结产物原样读取 100 道题、缓存 Top-64 和 k=0、8、64 原序生成清单，复用全部 600 条 V4/V5。每题新增三个 V6 预算观测。沿用 Qwen2.5-14B-Instruct、Qwen chat template、同一 TFDS Wikipedia `20230601.en/1.0.0`、同一 Pyserini BM25 与段落前缀、单请求解码、temperature=0、top_p=1、max_tokens=256 及正式评分规则。三版的 system 文本是唯一改动的输入字段。所有 V6 的生成尝试独立保存。此次对照完成时正式 Prompt 为 V4，用户在审阅后冻结 V6。
 
 V6 的实际系统文本如下。
 

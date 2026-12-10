@@ -7,7 +7,7 @@ TokenES-R：检索预算路由的稳健监督实验（v2）。在 `kbqa/` 仓库
 在固定 BM25 检索内容的前提下，离线利用段落顺序扰动估计各个检索预算的质量，构造稳健最小充分预算标签；部署时只依据问题文本预测 k，使用原始 BM25 顺序、一次检索与一次生成（k=0 不检索）。核心假设待验证。
 
 - 预算：`0, 1, 2, 4, 8, 16, 32, 64`。
-- 主 Reader：Qwen2.5-14B-Instruct，温度 0；7B 作 G0 对照及 E4 泛化。
+- 主 Reader：Qwen2.5-14B-Instruct，统一 Prompt `reader-en-v6`，温度 0，`max_tokens=256`；7B 作 G0 对照及 E4 泛化。
 - 正式语料：FRAMES 原实验的 TFDS Wikipedia `20230601.en/1.0.0` 官方英文语料，五个数据集统一检索，约 100 词分段，Pyserini BM25。
 - 数据集：NQ、TriviaQA、HotpotQA、MuSiQue、FRAMES。FRAMES 使用用户批准的 [项目内划分](frames_split_v1.json)，其余数据按正式方案隔离训练、试点和测试。
 - 主评价：五个数据集统一基于标准答案计算 Acc、EM、F1。主结果用 Acc–实际输入 token 曲线，输出 token 和延迟另报。保留 FRAMES-dev 的 100 条人工评分校准与独立的 L3 问题改写。
@@ -20,7 +20,8 @@ TokenES-R：检索预算路由的稳健监督实验（v2）。在 `kbqa/` 仓库
 | `PLAN.md` | 前置检查的实施步骤、验收和后续 gate |
 | `P2_RUNBOOK.md` | P2 预试环境和双 Reader 操作命令 |
 | `P3_PROTOCOL.md` | 200 题 provisional 预试冻结设置和评分 |
-| [FORMAL_READER_RUNBOOK.md](FORMAL_READER_RUNBOOK.md) | 正式 G0、G1 Reader 的缓存复用、执行、审计和人工盲评交接 |
+| [FORMAL_READER_RUNBOOK.md](FORMAL_READER_RUNBOOK.md) | V6 五数据集原序基线、历史 G0/G1、共享服务恢复与审计 |
+| [V6_ORIGINAL_RESULTS.md](V6_ORIGINAL_RESULTS.md) | V6 八档指标、并发诊断和质量–成本曲线 |
 | [PROMPT_COMPARISON.md](PROMPT_COMPARISON.md) | 五个数据集的 V4/V5/V6 小样本配对对照、运行和审计 |
 | [FRAMES_RUNBOOK.md](FRAMES_RUNBOOK.md) | FRAMES 样本划分、标注解析和 G0′ 复核命令 |
 | [G1_RUNBOOK.md](G1_RUNBOOK.md) | 正式语料资源、分段与可恢复的 Lucene 索引构建 |
@@ -117,5 +118,7 @@ G0 仅需固定 top-8。旧数据、模型、推理环境、检索服务及经�
 E1 保留八类标签策略，包括同观测 DARS 式。E2 比较固定 k/上凸包、按数据集分配 k、token 匹配随机、Adaptive-k、SAGE 式、Query Clustering、跳数分类器。Adaptive-RAG 仅作相关工作或可选系统级对照，不要求实现三策略分类或多步 RAG。检索后路由的额外信息与成本须单列；具体方法适配在后续阶段核实。
 
 ## 当前状态
+
+用户已冻结 V6。五数据集八档 BM25 原序基线使用此前冻结的 1,000 题与同一 Top-64，8,000 条观测已验收，其中复用 300 条 V6，新增 7,700 条。FRAMES-dev 保存完整预测，当前继续使用字符串评分。V6 顺序敏感性复核另行安排。见 [正式结果](V6_ORIGINAL_RESULTS.md) 与 [V6 原序操作清单](FORMAL_READER_RUNBOOK.md#v6-正式原序基线)。下方 G0 与 FRAMES-dev 曲线是 V4 的历史结果。
 
 P3 的 200 题旧索引预试由用户确认通过数值条件，14B 翻转率为 16.5%。正式 G0 已在 TFDS 上复核通过，14B 翻转 27/200（13.5%）。G0′ 在冻结的 200 题 FRAMES-dev 上得到 Spearman 0.2132，未达初定门槛。G1 完成 TFDS `20230601.en/1.0.0` 的语料及索引验收和冻结 1,000 题召回复跑。FRAMES-dev 直接标题覆盖 610/621（98.23%），超过 90% 门槛。用户已冻结该语料与 BM25 设置。G1 已完成八档各 200 条原序主观测，质量曲线满足前置检查的非平坦条件。闭卷正确率为 14.0%，是本轮点估计最高的一档。100 条人工盲评样本及空白评分表已冻结，真人评分待完成。详见 [G1_TFDS_DIAGNOSTIC.md](G1_TFDS_DIAGNOSTIC.md) 和 [PROGRESS.md](PROGRESS.md)。
