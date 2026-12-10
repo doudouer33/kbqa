@@ -5,14 +5,22 @@ umask 077
 ops=tokenes_r/cache/formal-reader-tfds-shared-001-ops
 output=${1:?prepared comparison run directory required}
 window=${2:?14B recovery timer in seconds required}
-[[ "$window" =~ ^[0-9]+$ ]] && (( window > 900 ))
+[[ "$window" =~ ^[1-9][0-9]*$ ]] && (( window > 900 ))
 other_pid=${3:?observed independent GPU process ID required}
 [[ "$other_pid" =~ ^[1-9][0-9]*$ ]]
 comparison=(-m tokenes_r.ops.prompt_compare --output "$output")
 pilot=pilot
+perturbations=0
 if [[ $# -eq 4 && "$4" == --formal-v6 ]]; then
     comparison=(-m tokenes_r.ops.formal_original --output "$output")
     pilot=probe
+elif [[ $# -eq 4 && "$4" == --formal-v6-perturbations ]]; then
+    comparison=(-m tokenes_r.ops.formal_perturbations --output "$output")
+    # For this mode the supplied window includes the original 7B recovery.
+    total_window=$window
+    (( total_window > 1350 ))
+    window=$((total_window - 450))
+    perturbations=1
 elif [[ $# -eq 4 ]]; then
     comparison=(-m tokenes_r.ops.prompt_compare_v6 --output "$output" --baseline "$4")
 elif [[ $# -ne 3 ]]; then
@@ -34,11 +42,16 @@ ssh_options=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no 
 remote=(ssh -S none -o ClearAllForwardings=yes "${ssh_options[@]}" a800)
 control_dir="$(mktemp -d /tmp/tokenes-formal.XXXXXX)"
 switch_requested=0
+generation_pid=
 verify_script=tokenes_r/cache/p2-prompt-005/verify-reader.py
 
 cleanup() {
     local code=$? status=
     trap - EXIT INT TERM HUP
+    if [[ -n "$generation_pid" ]]; then
+        kill -TERM "$generation_pid" 2>/dev/null || true
+        wait "$generation_pid" || true
+    fi
     if (( switch_requested )); then
         "${remote[@]}" "touch '$switch_dir/cleanup.request'" || true
         for _ in {1..100}; do
@@ -71,7 +84,7 @@ test "$(grep -c ': OK$' "$ops/14b-checkpoint-verify.log")" -eq 18
 test -z "$(ss -H -ltn '( sport = :18001 )')"
 test -s "$output/input_profile.json"
 test -s "$output/manifest.json"
-if [[ "$pilot" == probe ]]; then
+if [[ "$pilot" == probe ]] || (( perturbations )); then
     /media/data/conda/dengxin/vllm/bin/python - "$ops" "$output" <<'PY'
 import sys
 from pathlib import Path
@@ -87,6 +100,11 @@ PY
 fi
 "$reader_python" "$verify_script" 7b > "$local_audit/7b-before-service.json"
 rg -q 'enable_prefix_caching=.*False' "$local_audit/7b-before-service.json"
+if (( perturbations )); then
+    exec 9> "$output/.gpu-window.lock"
+    flock -n 9
+    test -z "$(ss -H -ltn '( sport = :18001 )')"
+fi
 "${remote[@]}" "set -eu; umask 077; mkdir '$switch_dir' '$run_dir'; printf '%s\n' '$other_pid' > '$switch_dir/gpu3-other-pid'"
 for file in start-14b-nas.command.sh switch-gpu3.command.sh; do
     sed "s/tokenes-r-formal-14b-tfds-001/$remote_reader/g" "$ops/$file" |
@@ -95,6 +113,12 @@ done
 "${remote[@]}" "umask 077; cat > '$run_dir/p2_nas_reader.py'" < "$ops/p2_nas_reader.py"
 "${remote[@]}" "umask 077; printf '%s\n' '$window' > '$switch_dir/window-seconds'; tmux display-message -p -t qwen25-8002:0.0 '#{pane_pid}' > '$switch_dir/7b.expected-pid'"
 "${remote[@]}" "cd '$switch_dir' && bash switch-gpu3.command.sh --check" > "$local_audit/switch-preflight.log"
+if (( perturbations )); then
+    started_epoch=$(date +%s)
+    deadline=$((started_epoch + window))
+    printf 'total_window_seconds=%s\nstarted_epoch=%s\ncleanup_epoch=%s\nhard_end_epoch=%s\n' \
+        "$total_window" "$started_epoch" "$deadline" "$((started_epoch + total_window))" > "$local_audit/window.txt"
+fi
 switch_requested=1
 "${remote[@]}" "tmux new-session -d -s '$remote_session' -c '$switch_dir' 'exec bash switch-gpu3.command.sh'"
 ssh -fNT -M -S "$control_dir/control" "${ssh_options[@]}" -o ExitOnForwardFailure=yes     -L 127.0.0.1:18001:127.0.0.1:8003 a800
@@ -112,6 +136,19 @@ done
 test "$ready" -eq 1
 "$reader_python" "$verify_script" 14b > "$local_audit/14b-ready.json"
 rg -q 'enable_prefix_caching=.*False' "$local_audit/14b-ready.json"
+
+if (( perturbations )); then
+    for attempt in 1 2 3; do
+        code=0
+        "$reader_python" "${comparison[@]}" --deadline-epoch "$deadline" \
+            > "$local_audit/generate-$attempt.log" 2>&1 &
+        generation_pid=$!
+        wait "$generation_pid" || code=$?
+        generation_pid=
+        if (( code != 2 || attempt == 3 )); then exit "$code"; fi
+        curl --noproxy '*' -fsS --max-time 8 http://127.0.0.1:18001/health
+    done
+fi
 
 stage() {
     local phase=$1 attempt rc

@@ -27,6 +27,30 @@ MPLCONFIGDIR="$run/mpl-cache" /home/dengxin/miniconda3/envs/adaptiverag/bin/pyth
 
 `--report` 复核 SQLite 与冻结配置、输入和评分后导出 `report.md`、`summary.json`、`quality_cost.csv` 及包含完整原始输出和答案的 `predictions.jsonl`。拒答沿用字面规则，以成功提取答案数为分母。延迟含 300 条历史请求的实测值，`summary.json` 另给新旧请求摘要。FRAMES 继续报告字符串 Acc、EM、F1，Judge 协议获批后可基于完整预测重评分。绘图入口根据已审计汇总生成五个数据集及整体的质量–实际输入 token 曲线。
 
+## V6 正式 G0 复核与 G2 扰动生成
+
+使用 `tokenes_r.ops.formal_perturbations`。新运行的清单独立固定排列及来源，`reader_config_id` 保留原序 V6 指纹。原序的 8,000 条逐条核对实际 chat token、段落顺序、回复和评分，并保存来源键。正式 G0 的 HotpotQA k=8 三个扰动延用同一题、同一 seed 42 和正式方案的原有顺序，直接占用 G2 A 组的对应观测槽位。14B 完成 200 题四次观测并至少翻转 20 题后，入口自动开始其余 35,400 条请求。G0 未通过时退出 3，保留逐题和汇总结果。
+
+G2 唯一键共 44,000 个。k=0/1/2 分别以 1/1/2 条穷举输入供 A、B 共用。k≥4 以题键、k 和 seed 42 派生随机子种子，先固定原序，再不放回抽取七个非原序排列。order_id 0–3 为 A 组，4–7 为 B 组。生成按串行执行，每条立即提交 SQLite。已评分键直接续用，基础设施错误可以重试。FRAMES-dev 的字符串指标、完整原始输出和用量均随逐条记录保存。
+
+从仓库根目录配置与原序 V6 相同的本机环境。以下路径是这轮实测环境，重跑前按实况核对。首次 CPU 准备用独立 tmux 完成，续跑保留同一运行目录。
+
+```bash
+export CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH="$PWD:/tmp/tokenes-r-p1-deps.s6ohAo${PYTHONPATH:+:$PYTHONPATH}"
+reader_python=/media/data/conda/dengxin/vllm/bin/python
+run=tokenes_r/cache/formal-v6-g0-g2-001
+
+"$reader_python" -m tokenes_r.ops.formal_perturbations --output "$run" --prepare
+bash tokenes_r/ops/prompt_compare_gpu.sh "$run" "$total_window_seconds" \
+  "$observed_other_gpu_pid" --formal-v6-perturbations
+"$reader_python" -m tokenes_r.ops.formal_perturbations --output "$run" --report
+```
+
+本轮经用户授权和空闲复核关闭了 GPU 0 上的 8002 进程，然后按原设置在 GPU 3 恢复共享 7B。受保护入口要求共享 7B 在卡 3 且队列为零，14B 继续使用卡 3、远端 8003 和本机专用 18001。保护会话监测第三方 GPU 进程、显存及期限，结束时停止经身份核验的 14B，恢复卡 3 的共享 7B，核对远端 8002 与本机 18000 的健康、模型、引擎、前缀缓存和分词，并关闭 18001。固定总窗口秒数含启停与收尾，预留 450 秒恢复。若服务位置或受保护进程变化，入口的身份检查会阻止启动。退出 4 表示主动交回 GPU 并可从 SQLite 续跑。
+
+`input_profile.json` 汇总用实际 V6 chat token 计数及同数据集、同 k 的 7,700 条原序串行实测得到的运行时估计。GPU 窗口的日志位于 `gpu-*/`。正式 G0 的翻转与统计写入 `g0_per_question.jsonl` 和 `g0_summary.json`。GPU 清理后执行 CPU 审计，输出 `summary.json` 和含完整原始预测的 `predictions.jsonl`。
+
 ## 历史 V4 正式 G0 与 G1
 
 用户确认冻结 TFDS Wikipedia `20230601.en/1.0.0`，直接复用 `g1-tfds-20230601.en-001` 的 Top-64。索引、召回与覆盖的验收见 [G1 TFDS 诊断](G1_TFDS_DIAGNOSTIC.md)。
