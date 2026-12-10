@@ -21,7 +21,7 @@ TokenES-R：检索预算路由的稳健监督实验（v2）。在 `kbqa/` 仓库
 | `P2_RUNBOOK.md` | P2 预试环境和双 Reader 操作命令 |
 | `P3_PROTOCOL.md` | 200 题 provisional 预试冻结设置和评分 |
 | [FORMAL_READER_RUNBOOK.md](FORMAL_READER_RUNBOOK.md) | 正式 G0、G1 Reader 的缓存复用、执行、审计和人工盲评交接 |
-| [PROMPT_COMPARISON.md](PROMPT_COMPARISON.md) | 五个数据集的 V4/V5 小样本对照、运行和审计 |
+| [PROMPT_COMPARISON.md](PROMPT_COMPARISON.md) | 五个数据集的 V4/V5/V6 小样本配对对照、运行和审计 |
 | [FRAMES_RUNBOOK.md](FRAMES_RUNBOOK.md) | FRAMES 样本划分、标注解析和 G0′ 复核命令 |
 | [G1_RUNBOOK.md](G1_RUNBOOK.md) | 正式语料资源、分段与可恢复的 Lucene 索引构建 |
 | [G1_TFDS_DIAGNOSTIC.md](G1_TFDS_DIAGNOSTIC.md) | 正式 TFDS 语料的固定前缀召回、新旧对照与时效性诊断 |

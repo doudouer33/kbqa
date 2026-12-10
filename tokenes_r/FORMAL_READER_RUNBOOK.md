@@ -71,7 +71,7 @@ MPLCONFIGDIR="$g1/mpl-cache" /home/dengxin/miniconda3/envs/adaptiverag/bin/pytho
 
 用户于 2026-12-10 持续授权在 GPU 3 上切换共享 7B 和本项目专用 14B。历史命令的授权环境变量是运行护栏，可在遵守 [AGENTS.md](AGENTS.md) 的持续授权及恢复条件时设置。实测每轮耗时和维护窗口仍独立记录。
 
-V4/V5 小样本对照使用 [独立入口与操作清单](PROMPT_COMPARISON.md)，采用同一组 A800 身份检查、14B 启动参数和恢复程序。
+V4/V5/V6 小样本对照使用 [独立入口与操作清单](PROMPT_COMPARISON.md)，采用同一组 A800 身份检查、14B 启动参数和恢复程序。V6 从冻结的 V4/V5 逐题清单及 Top-64 缓存读取输入，独立 journal 只写 V6 生成尝试。
 
 ## 统计与人工盲评
 

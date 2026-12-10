@@ -1,6 +1,6 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-10（统一 Reader Prompt 对照完成，FRAMES 人工复核待完成）
+最后更新：2026-12-10（V4/V5/V6 配对对照完成，FRAMES 人工复核待完成）
 
 ## 1. 当前状态
 
@@ -21,6 +21,7 @@
 | G1 证据覆盖与召回诊断 | TFDS_FRAMES_COVERAGE_PASS / RETRIEVAL_DIAGNOSIS_COMPLETE |
 | G1 Reader 质量与正式判定 | PASS / 1600_OF_1600 / HUMAN_CALIBRATION_PENDING |
 | V4/V5 Reader Prompt 对照 | 600_OF_600 / 7B_RESTORED |
+| V4/V5/V6 Reader Prompt 配对对照 | 900_OF_900 / 300_NEW_V6 / 7B_RESTORED |
 | G2-A / G2-B / G2-C | NOT_RUN |
 | 全量实验 | NOT_AUTHORIZED |
 
@@ -561,6 +562,21 @@ bash tokenes_r/cache/p2-prompt-005/observe.command.sh --sample-size 200 --output
 - 审计从 SQLite 及原始响应重算 600 个键、逐条输入 token、引擎用量与评分。完成态再次执行 `--generate` 后 SQLite SHA-256 一致。历史 G1 文件清单全部通过哈希校验。120 条 FRAMES 原始预测、盲评表和映射均齐备。
 - 五组结果见 [Prompt 对照报告](PROMPT_COMPARISON.md#实测结果)。FRAMES k=0/8/64 的 Acc 分别为 15%→35%、5%→15%、5%→5%。k=8 的字面拒答为 4/20→10/20，k=64 的截断为 0/20→5/20。V5 仍为候选。6,200 次原序扩跑和 G2 均未启动。
 - 03:18:29（UTC+8）停共享 7B，03:44:59 开始恢复，保护命令全程 1,669.00 秒、退出 0。原 7B 在 8002 恢复，本机 18000 的健康、模型、vLLM 版本、禁用前缀缓存及分词通过验收。14B 退出、专用 18001 转发关闭。第三方进程继续在卡 3 占用 2,143 MiB。运维日志位于 `gpu-20261209T191808Z/`。
+
+### 2026-12-10 — V6 Reader Prompt 配对对照
+
+- 用户批准在上一轮冻结的 100 题上追加 V6，复用原序 k=0/8/64 的 600 条 V4/V5 观测。本轮仅有 300 个新生成键，沿用原 Reader、TFDS Top-64、解码与评分，继续保留正式 V4。此次运行独立写入 `tokenes_r/cache/reader-prompt-v6-001/`。
+- 上一轮产物清单的 10 个哈希通过校验。现有 CPU 测试 19 项全部通过。GPU 3 上共享 7B 的运行、等待和换出队列均为零，第三方 NVML PID `3416668` 占用 2,143 MiB。使用同一受保护入口和原服务恢复流程，A800 自动恢复计时设为 1,500 秒。先跑同一批冻结键中的 15 条，正常结束后按键续跑其余 285 条。
+- CPU 准备命令为 `python -m tokenes_r.ops.prompt_compare_v6 --baseline tokenes_r/cache/reader-prompt-v4-v5-001 --output tokenes_r/cache/reader-prompt-v6-001 --prepare`。GPU 入口为 `bash tokenes_r/ops/prompt_compare_gpu.sh tokenes_r/cache/reader-prompt-v6-001 1500 3416668 tokenes_r/cache/reader-prompt-v4-v5-001`。
+
+- CPU 准备退出 0，读取上一轮逐题清单与缓存，复核 600 条 V4/V5，冻结 300 个 V6 键。V6 三档输入预检合计 1,170,521 token，最长 15,748 token，均有足够的 256 token 输出余量。模拟传输核对候选系统文本、原用户文本、解码和最终答案评分，通过。
+- `gpu-20261210T073859Z/pilot-1.log` 记录 15/15 条正常可提取，全部通过输入用量核对，命令用时 54.10 秒、退出 0。k=0/8/64 的试跑请求平均耗时为 2.44/1.97/4.12 秒。主批次已接续剩余 285 条。
+
+- 主批次 285/285 条，命令用时 705.62 秒、退出 0。V6 合计 300 条正常停止并通过答案提取和用量核对，生成失败、重试、截断均为 0。请求耗时合计 726.41 秒。复用 600 条 V4/V5 后，900/900 条观测齐备。
+- 15:39:23（UTC+8）停止已核验的 7B，15:52:50 触发恢复。保护命令全程 894.83 秒、退出 0。原 7B 在远端 8002 恢复，本机 18000 接口的健康、模型、vLLM 版本、禁用前缀缓存和分词均通过验收。远端 8003 和本机专用 18001 均已关闭。第三方 PID `3416668` 保留，占用仍为 2,143 MiB。运维日志位于 `gpu-20261210T073859Z/`。
+- 三版总体 Acc 为 28.3% / 33.3% / 34.0%，V5→V6 配对差值 +0.7 个百分点（95% CI -3.3 至 +4.7），EM 为 15.3% / 24.7% / 17.0%，F1 为 27.1% / 37.1% / 31.1%。V5→V6 平均输出由 113.5 降至 55.6 token。FRAMES k=64 的 5/20 条 V5 截断全部恢复为正常停止。六个原截断键的 V6 均判错。
+- FRAMES k=8 字面拒答由 V5 的 10/20 降至 V6 的 6/20，四个从拒答转为非拒答的键均判错。两档检索合并后的字面拒答为 37/194→38/200，共同可提取的 194 条上为 37→38。分数据集和三档指标见 [Prompt 对照报告](PROMPT_COMPARISON.md#三版本实测结果)。
+- CPU 报告命令退出 0，SQLite 完整性、900 条输入与正式评分、三版本的逐题对应、分母、token 与延迟分位数通过复算。上一轮产物清单和 V6 manifest 固定的父运行文件均通过复核。 完成态再次执行 `--generate` 退出 0，SQLite SHA-256 一致。正式 Prompt 仍为 V4。G2、全量生成和 6,200 次扩跑均未启动。
 
 ### 后续会话记录模板
 

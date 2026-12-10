@@ -8,6 +8,12 @@ window=${2:?14B recovery timer in seconds required}
 [[ "$window" =~ ^[0-9]+$ ]] && (( window > 900 ))
 other_pid=${3:?observed independent GPU process ID required}
 [[ "$other_pid" =~ ^[1-9][0-9]*$ ]]
+comparison=(-m tokenes_r.ops.prompt_compare --output "$output")
+if [[ $# -eq 4 ]]; then
+    comparison=(-m tokenes_r.ops.prompt_compare_v6 --output "$output" --baseline "$4")
+elif [[ $# -ne 3 ]]; then
+    exit 2
+fi
 repo=$PWD
 export CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 TOKENIZERS_PARALLELISM=false
 export PYTHONPATH="$repo:/tmp/tokenes-r-p1-deps.s6ohAo${PYTHONPATH:+:$PYTHONPATH}"
@@ -94,7 +100,7 @@ stage() {
     for attempt in 1 2 3; do
         rc=0
         /usr/bin/time -f 'wall_seconds=%e exit=%x' \
-            "$reader_python" -m tokenes_r.ops.prompt_compare --output "$output" "--$phase" \
+            "$reader_python" "${comparison[@]}" "--$phase" \
             > "$local_audit/$phase-$attempt.log" 2>&1 || rc=$?
         if [[ "$rc" != 2 ]]; then return "$rc"; fi
         if (( attempt < 3 )); then
