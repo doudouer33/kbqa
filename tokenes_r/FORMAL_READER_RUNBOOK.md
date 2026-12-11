@@ -49,7 +49,7 @@ bash tokenes_r/ops/prompt_compare_gpu.sh "$run" "$total_window_seconds" \
 
 本轮经用户授权和空闲复核关闭了 GPU 0 上的 8002 进程，然后按原设置在 GPU 3 恢复共享 7B。受保护入口要求共享 7B 在卡 3 且队列为零，14B 继续使用卡 3、远端 8003 和本机专用 18001。保护会话监测第三方 GPU 进程、显存及期限，结束时停止经身份核验的 14B，恢复卡 3 的共享 7B，核对远端 8002 与本机 18000 的健康、模型、引擎、前缀缓存和分词，并关闭 18001。固定总窗口秒数含启停与收尾，预留 450 秒恢复。若服务位置或受保护进程变化，入口的身份检查会阻止启动。退出 4 表示主动交回 GPU 并可从 SQLite 续跑。
 
-`input_profile.json` 汇总用实际 V6 chat token 计数及同数据集、同 k 的 7,700 条原序串行实测得到的运行时估计。GPU 窗口的日志位于 `gpu-*/`。正式 G0 的翻转与统计写入 `g0_per_question.jsonl` 和 `g0_summary.json`。GPU 清理后执行 CPU 审计，输出 `summary.json` 和含完整原始预测的 `predictions.jsonl`。
+`input_profile.json` 汇总用实际 V6 chat token 计数及同数据集、同 k 的 7,700 条原序串行实测得到的运行时估计。生成时通过最新 `gpu-*/generate-*.log` 查看进度。SQLite 逐条提交期间的全库聚合查询可能持有读锁直至写入超时，精确总数以退出生成后的审计为准。正式 G0 的翻转与统计写入 `g0_per_question.jsonl` 和 `g0_summary.json`。GPU 清理后执行 CPU 审计，输出 `summary.json` 和含完整原始预测的 `predictions.jsonl`。
 
 ## 历史 V4 正式 G0 与 G1
 
