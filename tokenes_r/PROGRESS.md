@@ -1,6 +1,6 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-12（V6 G0 通过，G2 试点扰动生成及 44,000 条观测审计完成）
+最后更新：2026-12-15（V6 候选语义评分）
 
 ## 1. 当前状态
 
@@ -641,3 +641,10 @@ cat tokenes_r/cache/formal-v6-original-002/execution.*/execute.log
 - 01:16:08 完成 `python -m tokenes_r.ops.formal_perturbations --output tokenes_r/cache/formal-v6-g0-g2-001 --report`，耗时 823.45 秒。续跑保护窗口、审计、总命令退出码均为 0，见 `formal-v6-g0-g2-001-resume.jXbzgP/`。G0 再核验为 21/200 道翻转，原序 Acc 为 104/200，扰动为 310/600。
 - `summary.json` 记录 44,000 个唯一已评分观测，含 8,000 条原序、600 条 G0 扰动和 35,400 条其余扰动。43,954 条正常，13 条格式错误、33 条截断按冻结规则计零分。累计输入 163,192,748 token，输出 2,442,417 token。
 - 独立逐条对照 `predictions.jsonl` 与 `contexts.jsonl` 的键、段落 ID、原排名、输入 token 及来源阶段，全部匹配。五组各 8,800 条，八档依次为 200、200、400、1,600、1,600、1,600、1,600、1,600 条。FRAMES-dev 全部 8,800 条预测与原始响应文本一致，沿用字符串评分。G2-A/B/C 判定、Judge 重评分、正式标签与路由训练待后续阶段。
+
+### 2026-12-15 — V6 统一 14B Judge
+
+- 用户验收 V6 G0 与 G2 生成，批准仅在这 44,000 条上比较候选 Semantic Acc。按 README 在忽略目录 cache/p1-deps 恢复 ujson 5.10.0，使用原 vllm Python 3.12。共享 7B 在 GPU 3，原本机 18000 转发缺失，重建回环转发（tmux tokenes-r-shared-18000）并核对版本。第三方 NVML 3416668 占 2,143 MiB，保持原状。
+- 从仓库根执行 python -m tokenes_r.ops.judge_inputs tokenes_r/cache/formal-v6-g0-g2-001 tokenes_r/cache/v6-judge-14b-001 退出 0。逐键验证原始回复、提取、旧三指标与分母。13 条格式错误与 33 条截断保留零分。43,954 条可评分输入按完整三字段去重为 16,019 条，实际 3,417,729 token。输入清单、映射和前后分布保存在独立运行目录。judge_run CPU 检查退出 0。
+- 预定 10 条试跑及 160 条同输入的并发 1、2、4 各两轮。只在两轮逐个判定一致且均比串行快时选择更高并发。主批次独立请求。计划在 GPU 3 保护入口使用固定 5,400 秒上限，含恢复预留 450 秒，结束即归还。
+- 原 27 项单测、Shell 语法、git diff --check 通过。16:35:30（UTC+8）本机 tmux tokenes-r-v6-judge-001 启动 bash tokenes_r/ops/prompt_compare_gpu.sh tokenes_r/cache/v6-judge-14b-001 5400 3416668 --judge-v6，窗口日志见 window.log 和 gpu-*。配置指纹 d42f6f7b7d592a947d4751773a4bc3bc08aa968a64d4f02abbb34e12da68b604。

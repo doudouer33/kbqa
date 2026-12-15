@@ -10,17 +10,21 @@ other_pid=${3:?observed independent GPU process ID required}
 [[ "$other_pid" =~ ^[1-9][0-9]*$ ]]
 comparison=(-m tokenes_r.ops.prompt_compare --output "$output")
 pilot=pilot
-perturbations=0
+timed_run=0
 if [[ $# -eq 4 && "$4" == --formal-v6 ]]; then
     comparison=(-m tokenes_r.ops.formal_original --output "$output")
     pilot=probe
-elif [[ $# -eq 4 && "$4" == --formal-v6-perturbations ]]; then
-    comparison=(-m tokenes_r.ops.formal_perturbations --output "$output")
+elif [[ $# -eq 4 && ( "$4" == --formal-v6-perturbations || "$4" == --judge-v6 ) ]]; then
+    if [[ "$4" == --judge-v6 ]]; then
+        comparison=(-m tokenes_r.ops.judge_run --output "$output")
+    else
+        comparison=(-m tokenes_r.ops.formal_perturbations --output "$output")
+    fi
     # For this mode the supplied window includes the original 7B recovery.
     total_window=$window
     (( total_window > 1350 ))
     window=$((total_window - 450))
-    perturbations=1
+    timed_run=1
 elif [[ $# -eq 4 ]]; then
     comparison=(-m tokenes_r.ops.prompt_compare_v6 --output "$output" --baseline "$4")
 elif [[ $# -ne 3 ]]; then
@@ -84,23 +88,29 @@ test "$(grep -c ': OK$' "$ops/14b-checkpoint-verify.log")" -eq 18
 test -z "$(ss -H -ltn '( sport = :18001 )')"
 test -s "$output/input_profile.json"
 test -s "$output/manifest.json"
-if [[ "$pilot" == probe ]] || (( perturbations )); then
-    /media/data/conda/dengxin/vllm/bin/python - "$ops" "$output" <<'PY'
+if [[ "$pilot" == probe ]] || (( timed_run )); then
+    /media/data/conda/dengxin/vllm/bin/python - "$ops" "$output" "$4" <<'PY'
 import sys
 from pathlib import Path
 from tokenes_r.g0 import sha256
 from tokenes_r.ops.formal_original import DEPLOYMENT_SHA, PROMPT, read_json
 
-ops, output = map(Path, sys.argv[1:])
+ops, output = map(Path, sys.argv[1:3])
 config = read_json(output / "manifest.json")["config"]
-if (config["prompt"] != PROMPT or config["deployment_sha256"] != DEPLOYMENT_SHA
+if sys.argv[3] == "--judge-v6":
+    from tokenes_r.ops.judge_run import workload, samples
+    _, req, rows = workload(output)
+    samples(req, rows)
+elif config["prompt"] != PROMPT:
+    raise SystemExit("Frozen V6 prompt differs")
+if (config["deployment_sha256"] != DEPLOYMENT_SHA
         or any(sha256(ops / name) != digest for name, digest in DEPLOYMENT_SHA.items())):
     raise SystemExit("Frozen V6 deployment differs")
 PY
 fi
 "$reader_python" "$verify_script" 7b > "$local_audit/7b-before-service.json"
 rg -q 'enable_prefix_caching=.*False' "$local_audit/7b-before-service.json"
-if (( perturbations )); then
+if (( timed_run )); then
     exec 9> "$output/.gpu-window.lock"
     flock -n 9
     test -z "$(ss -H -ltn '( sport = :18001 )')"
@@ -113,7 +123,7 @@ done
 "${remote[@]}" "umask 077; cat > '$run_dir/p2_nas_reader.py'" < "$ops/p2_nas_reader.py"
 "${remote[@]}" "umask 077; printf '%s\n' '$window' > '$switch_dir/window-seconds'; tmux display-message -p -t qwen25-8002:0.0 '#{pane_pid}' > '$switch_dir/7b.expected-pid'"
 "${remote[@]}" "cd '$switch_dir' && bash switch-gpu3.command.sh --check" > "$local_audit/switch-preflight.log"
-if (( perturbations )); then
+if (( timed_run )); then
     started_epoch=$(date +%s)
     deadline=$((started_epoch + window))
     printf 'total_window_seconds=%s\nstarted_epoch=%s\ncleanup_epoch=%s\nhard_end_epoch=%s\n' \
@@ -137,7 +147,7 @@ test "$ready" -eq 1
 "$reader_python" "$verify_script" 14b > "$local_audit/14b-ready.json"
 rg -q 'enable_prefix_caching=.*False' "$local_audit/14b-ready.json"
 
-if (( perturbations )); then
+if (( timed_run )); then
     for attempt in 1 2 3; do
         code=0
         "$reader_python" "${comparison[@]}" --deadline-epoch "$deadline" \
