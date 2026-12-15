@@ -1,8 +1,11 @@
 """Render auditable V6 paired comparisons after all unique verdicts are present."""
 import argparse
 import json
-from collections import Counter
+import re
+from collections import Counter, defaultdict
 from pathlib import Path
+
+import numpy as np
 
 from .judge_analysis import (CELLS, DATASETS, GRID, NAMES, blind, cell, examples,
                              summarize_dataset, write_csv)
@@ -22,13 +25,58 @@ def pair(r, left, right):
     return f"{pct(r.get(left))} / {pct(r.get(right))}"
 
 
-def render(out, audit, stats, sample, cases):
+def overview(groups, req):
+    # Independent resampling within each dataset preserves the fixed mix of 200 questions each.
+    rng = np.random.default_rng(42)
+    reps = np.zeros(1000)
+    counts = Counter()
+    warnings = []
+    for d, rows in groups.items():
+        clusters = defaultdict(int)
+        for r in rows:
+            clusters[r["qid"]] += r["semantic_acc"]-r["string_acc"]
+            counts[cell(r)] += 1
+        reps += rng.choice([clusters[q] for q in sorted(clusters)], (1000, len(clusters))).sum(axis=1)
+        flagged = [r for r in rows if r["judge_id"] and
+                   re.match(r"^Insufficient information\b",
+                            json.loads(req[r["judge_id"]]["messages"][1]["content"])["Predicted answer"], re.I)]
+        accepted = [r for r in flagged if r["semantic_acc"]]
+        warnings.append(dict(dataset=d, matched=len(flagged), accepted=len(accepted),
+                             accepted_unique=len({r["judge_id"] for r in accepted}),
+                             changed=sum(not r["string_acc"] for r in accepted),
+                             total01=sum(cell(r) == "01" for r in rows)))
+    n = sum(counts.values())
+    lo, hi = np.percentile(reps/n, [2.5, 97.5])
+    return dict(n=n, matrix=dict(counts), string_acc=(counts["10"]+counts["11"])/n,
+                semantic_acc=(counts["01"]+counts["11"])/n, delta=(counts["01"]-counts["10"])/n,
+                ci_low=float(lo), ci_high=float(hi), prefix_diagnostic=warnings)
+
+
+def render(out, audit, stats, sample, cases, excerpts, summary):
     profile = json.loads((out / "input_profile.json").read_text())
     decision = json.loads((out / "concurrency.json").read_text())
+    matrix = summary["matrix"]
     md = ["# V6 五数据集 14B Judge 重评分", "",
           "仅比较候选 Semantic Acc 与正式 String Acc。沿用训练试点与 FRAMES-dev，不更新正式协议、G0 判定或 G2 标签。"
           "同一 14B 兼任 Reader 与 Judge，可能有自评偏差。分歧方向仅指自动评分的变化，仍需独立人工校准。", "",
-          "## 去重与实际输入", "",
+          "## 主要发现", "",
+          f'同一批 {summary["n"]:,} 条预测，String Acc 为 **{pct(summary["string_acc"])}%**，'
+          f'Semantic Acc 为 **{pct(summary["semantic_acc"])}%**，差值 **{delta(summary)}** 个百分点。'
+          "总体区间按数据集分层，每层独立按问题整簇重采样。分组明细见 [指标表](V6_JUDGE_METRICS.csv)。全序差值在 MuSiQue 最大，TriviaQA 的区间包含零。", "",
+          f'String 判错、Judge 判对 {matrix["01"]:,} 条，反方向 {matrix["10"]:,} 条。'
+          f'两者都判错 {matrix["00"]:,} 条，都判对 {matrix["11"]:,} 条。'
+          "这些差异同时包含别名、子串碰撞和 Judge 接受拒答等现象。提高的分数不能直接说明答案质量更高。", "",
+          "## 信息不足回答的事后检查", "",
+          "以不区分大小写的完整词组 “Insufficient information” 开头作窄范围筛查。"
+          "下表按原观测计数，唯一输入列按 Judge 请求计数。这里只描述判定行为，未据此改分，也未把筛查结果当作人工评分。", "",
+          "| 数据集 | 命中前缀 | 其中 TRUE | TRUE 唯一输入 | 其中 0→1 / 该组全部 0→1 |",
+          "|---|---:|---:|---:|---:|"]
+    for w in summary["prefix_diagnostic"]:
+        md.append(f'| {NAMES[w["dataset"]]} | {w["matched"]} | {w["accepted"]} | {w["accepted_unique"]} '
+                  f'| {w["changed"]} / {w["total01"]} |')
+    md += ["", "例如 MuSiQue 有一道题要求给出年份，参考为 1976，预测只表示信息不足，原始 Judge 响应为 TRUE。"
+           "同一请求在多个顺序中复用会放大此类判定对观测均值的影响。建议先做人工盲评，重点复核拒答、数值和完整性。", "",
+           "## 去重与实际输入", "",
           "每组 200 题、8,800 个原始键。保留原问题、标准答案有序列表及提取答案的大小写和空白。"
           "按完整消息精确去重。空提取不送评，格式错误和截断两种指标均计零。"
           "token 包含系统提示、三个 JSON 字段和 chat template。分位数针对去重后的请求。", "",
@@ -54,7 +102,9 @@ def render(out, audit, stats, sample, cases):
         md.append(f'| {w} | ' + " | ".join(" / ".join(f"{v:.2f}" for v in values) for values in
                   [[r["seconds"] for r in trials], [r["rps"] for r in trials]]) + " | " +
                   " / ".join(str(len(r["different"])) for r in trials) + " |")
-    md += ["", f'选择并发 **{decision["workers"]}**，按两轮合并 {decision["rps"]:.2f} 请求/秒，'
+    md += ["", "较高并发的六轮差异均对应同一条 TriviaQA 输入，参考为 Dutch auction，预测为 Price drop mechanism。串行和并发 2 的判定为 FALSE，另三档为 TRUE。"
+           "对照首次无约束试跑和串行诊断中合法返回的 150 个不同输入，最终判定全部一致。这个子集不含异常输出，无法据此推断约束对其余输入的影响。", "",
+           f'选择并发 **{decision["workers"]}**，按两轮合并 {decision["rps"]:.2f} 请求/秒，'
            f'预计主批次 {decision["expected_seconds"]/60:.2f} 分钟。'
            f'实际主批次从首个成功请求发起至最后一个完成共 {audit["main_seconds"]/60:.2f} 分钟'
            f'（{audit["main_rps"]:.2f} 请求/秒，不含窗口切换与诊断）。'
@@ -118,11 +168,9 @@ def render(out, audit, stats, sample, cases):
     md += ["", "## 分歧摘录", "",
            "以下按数据集和方向各选一例，排除本轮盲评的全部题目。优先选择在同一档重复出现次数多的预测，并列取哈希最小者。"
            "问题与参考列表完整保留，分歧本身不代表某套评分正确。", ""]
-    hidden = {(r["dataset"], r["qid"]) for r in sample}
     for d in DATASETS:
         for c in ("01", "10"):
-            available = [r for r in cases if r["dataset"] == d and r["direction"] == c
-                         and (d, r["qid"]) not in hidden]
+            available = [r for r in excerpts if r["dataset"] == d and r["direction"] == c]
             if not available:
                 continue
             r = min(available, key=lambda r: (-r["frequency"], r["judge_id"]))
@@ -154,7 +202,12 @@ def main(out):
                   f'· order {r["order_id"]} · 出现 {r["frequency"]} 次\n', file=md)
             for field in ("Question", "Reference answer(s)", "Predicted answer"):
                 print(f'**{field}**\n\n    {encode(r[field])}\n', file=md)
-    render(out, audit, stats, sample, cases)
+    hidden = {(r["dataset"], r["qid"]) for r in sample}
+    excerpts = list(examples({d: [r for r in group if (d, r["qid"]) not in hidden]
+                              for d, group in groups.items()}, req))
+    summary = overview(groups, req)
+    save(out / "overview.json", summary)
+    render(out, audit, stats, sample, cases, excerpts, summary)
     print(audit)
 
 

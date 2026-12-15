@@ -1,6 +1,6 @@
 # PROGRESS.md — TokenES-R v2
 
-最后更新：2026-12-15（V6 候选语义评分）
+最后更新：2026-12-15（V6 候选语义评分与审计完成，盲评待执行）
 
 ## 1. 当前状态
 
@@ -26,6 +26,7 @@
 | V6 五数据集八档原序基线 | COMPLETE / 8000_SCORED / 300_V6_REUSED |
 | V6 G0 正式复核 | PASS，800/800 已评分，21/200 道翻转（10.5%） |
 | G2 试点扰动生成 | 44,000/44,000 唯一观测通过审计，GPU 3 共享 7B 已恢复 |
+| V6 14B Judge | 16,019/16,019 判定，44,000/44,000 已映射，500 题盲评表空白，7B 已恢复 |
 | G2-A / G2-B / G2-C | NOT_RUN |
 | 全量实验 | NOT_AUTHORIZED |
 
@@ -660,3 +661,8 @@ cat tokenes_r/cache/formal-v6-original-002/execution.*/execute.log
 - 远端项目目录 /nas/luoyichen/vllm-deploy/tokenes_r/tokenes-r-judge-v6-003（0700），本机 tokenes_r/cache/v6-judge-14b-003。分段续传后在 17:17:15 核对整体 tar 的 SHA-256（0ecbbf203a8d39ec213bd8d931634d30edbc63e4fd4e90a44df885bf5de5c69c），全部 8 项 checksums 通过，A800 Python 3.10.12 的执行指纹 e866b182a998509974cdc7099cb67585965cab2e57ba54f93ababbcd6a976cb2 与本机一致。保护窗口命令 bash judge_window.sh 5400 3416668，独立 tmux tokenes-r-judge-v6-003，见 latest 指向的 window.log。SSH 中断不影响逐条评分和自动恢复。
 - 17:18:01（UTC+8）核验卡 3、7B 三队列为空、第三方 3416668 为 2,143 MiB，已启动远端 tmux，窗口目录 20261215T091801Z。10 条试跑正常，160 条输入各跑两次并发 1、2、4、16、32，1,600 条诊断均无输出或基础设施失败。两轮串行完全一致，并发 2 两轮全同，耗时 22.858/22.804 秒。其余三档各轮均有 1 条变化。选并发 2，实测 7.01 请求/秒，估计 16,019 条需 2,285.81 秒。17:22 进入主批次，前 50 条 7.1 秒。PowerEdge 的 tmux tokenes-r-judge-003-audit 只读远端进度，待任务及恢复均成功后校验回传、运行完成态续跑与 CPU 报告。查看本机日志用 tail -20 tokenes_r/cache/v6-judge-14b-003/audit.log。
 - 补充盲评分表字段隔离和禁覆盖测试，36 项单测通过。完成态审计增加初次异常键覆盖、分词包复算、引擎分词与原序基线全 40 格核对。预先用实际 V6 映射和原序 CSV 验证，Acc、EM、F1 和平均输入 token 均匹配。
+- 18:01:22 A800 完成全部 16,019 个主判定，请求与落盘合计 2,338.54 秒，6.85 次/秒，错误 0。GPU 保护即刻启动恢复，18:02 复核 exit.status=0、7b-restore.status=restored，独立 14B 退出、GPU 3 共享 7B（PID 3949392）重新上线，第三方进程 3416668 仍为 2,143 MiB。运行记录在远端 20261215T091801Z 子目录。
+- 18:04:05 本机自动审计退出 0。回传包 SHA-256 为 5db800262f054d4f4b0efa54526632de299058908e1174439987a89f74a1ac50。远端与本机核验健康、身份、版本、缓存、分词和端口状态，证据保存在 003 的 received/ 与 7b-restored-service.json。主请求 4,061 个 TRUE、11,958 个 FALSE，输入 3,417,729、输出 32,038 token，160 个串行诊断键与主判定无差异。早期异常键均已覆盖。完成态执行 python -m tokenes_r.ops.judge_run --output tokenes_r/cache/v6-judge-14b-003 --deadline-epoch 1 显示 0 pending，SQLite 校验和不变。
+- 用 judge_report 和 judge_plot 生成 [完整报告](V6_JUDGE_RESULTS.md)、[90 行指标](V6_JUDGE_METRICS.csv) 和两张图。44,000 条中 43,954 条有 Judge 映射，46 条沿用 Reader 协议零分。原 String Acc 36.62%，Semantic Acc 47.97%，差值 +11.35 个百分点，分数据集按题配对 bootstrap 95% 区间 [+9.57, +13.07]。HotpotQA G0 的四序旧翻转为 21/200，新翻转为 30/200。正式结论不变。
+- 事后筛查发现 Judge 对部分拒答给出 TRUE。MuSiQue 和 FRAMES-dev 以 “Insufficient information” 开头的预测分别有 844/2,566 和 496/1,970 条获 TRUE。核验原始响应及 ID，保留全部判定，不以该筛查结果调整分数。无约束试跑中 150 个合法判定的不同输入均与正式判定相同。单独记录到报告，候选指标需经真人校准。
+- 本机 cache/v6-judge-14b-003/ 含 manifest、input_profile、映射、judge_scores.jsonl、observations.jsonl、80 个分歧样例、500 道盲评题清单与空白表。独立 confirm.py 对照 44,000 个原键、16,019 个响应 ID、90 格指标、翻转与三份表，全部通过。报告复算前后原始评分、回填、盲评清单与评分表哈希一致。36 项单测通过，Shell 语法与差异检查通过。未覆盖历史结果，未开展 G2-A/B/C、标签构造或训练。下阶段按 [操作说明](JUDGE_RUNBOOK.md) 将空白表副本用于独立人工验证，不向评审披露自动结果。复查命令为 python -m tokenes_r.ops.judge_report tokenes_r/cache/v6-judge-14b-003，使用操作说明中的 Python 和 PYTHONPATH。

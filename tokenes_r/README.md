@@ -21,6 +21,7 @@ TokenES-R：检索预算路由的稳健监督实验（v2）。在 `kbqa/` 仓库
 | `P2_RUNBOOK.md` | P2 预试环境和双 Reader 操作命令 |
 | `P3_PROTOCOL.md` | 200 题 provisional 预试冻结设置和评分 |
 | [FORMAL_READER_RUNBOOK.md](FORMAL_READER_RUNBOOK.md) | V6 五数据集原序基线、历史 G0/G1、共享服务恢复与审计 |
+| [V6_JUDGE_RESULTS.md](V6_JUDGE_RESULTS.md) · [操作说明](JUDGE_RUNBOOK.md) | 44,000 条预测的候选语义评分、配对区间、原序曲线与盲评抽样 |
 | [V6_ORIGINAL_RESULTS.md](V6_ORIGINAL_RESULTS.md) | V6 八档指标、并发诊断和质量–成本曲线 |
 | [PROMPT_COMPARISON.md](PROMPT_COMPARISON.md) | 五个数据集的 V4/V5/V6 小样本配对对照、运行和审计 |
 | [FRAMES_RUNBOOK.md](FRAMES_RUNBOOK.md) | FRAMES 样本划分、标注解析和 G0′ 复核命令 |
@@ -119,6 +120,6 @@ E1 保留八类标签策略，包括同观测 DARS 式。E2 比较固定 k/上�
 
 ## 当前状态
 
-用户已冻结 V6。五数据集八档 BM25 原序基线使用此前冻结的 1,000 题与同一 Top-64，8,000 条观测已验收，其中复用 300 条 V6，新增 7,700 条。FRAMES-dev 保存完整预测，当前继续使用字符串评分。V6 顺序敏感性复核另行安排。见 [正式结果](V6_ORIGINAL_RESULTS.md) 与 [V6 原序操作清单](FORMAL_READER_RUNBOOK.md#v6-正式原序基线)。下方 G0 与 FRAMES-dev 曲线是 V4 的历史结果。
+用户已冻结 V6。五数据集八档 BM25 原序基线使用此前冻结的 1,000 题与同一 Top-64，8,000 条观测已验收，其中复用 300 条 V6，新增 7,700 条。FRAMES-dev 保存完整预测，当前继续使用字符串评分。V6 G0 四序翻转 21/200，G2 试点扰动已完成。五组 44,000 个键已完成 14B [候选语义评分](V6_JUDGE_RESULTS.md)，500 条独立盲评样本待真人验证，尚未构造 G2 标签或训练路由器。见 [正式结果](V6_ORIGINAL_RESULTS.md) 与 [V6 原序操作清单](FORMAL_READER_RUNBOOK.md#v6-正式原序基线)。下方 G0 与 FRAMES-dev 曲线是 V4 的历史结果。
 
 P3 的 200 题旧索引预试由用户确认通过数值条件，14B 翻转率为 16.5%。正式 G0 已在 TFDS 上复核通过，14B 翻转 27/200（13.5%）。G0′ 在冻结的 200 题 FRAMES-dev 上得到 Spearman 0.2132，未达初定门槛。G1 完成 TFDS `20230601.en/1.0.0` 的语料及索引验收和冻结 1,000 题召回复跑。FRAMES-dev 直接标题覆盖 610/621（98.23%），超过 90% 门槛。用户已冻结该语料与 BM25 设置。G1 已完成八档各 200 条原序主观测，质量曲线满足前置检查的非平坦条件。闭卷正确率为 14.0%，是本轮点估计最高的一档。100 条人工盲评样本及空白评分表已冻结，真人评分待完成。详见 [G1_TFDS_DIAGNOSTIC.md](G1_TFDS_DIAGNOSTIC.md) 和 [PROGRESS.md](PROGRESS.md)。

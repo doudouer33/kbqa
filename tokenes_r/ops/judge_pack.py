@@ -46,7 +46,7 @@ def prepare_remote(src, out, verification):
     from .judge_run import identity
     m, req, rows = workload(src)
     out.mkdir(mode=0o700)
-    for f in (*m["config"]["prepared"], "source_audit.json"):
+    for f in m["config"]["prepared"]:
         shutil.copyfile(src / f, out / f)
     config = m["config"]
     config["judge"]["url"] = "http://127.0.0.1:8003/v1"
