@@ -1,5 +1,8 @@
 """Audit exact Reader joins, diagnostic decisions and successful main completions."""
 import argparse
+import csv
+import math
+import zlib
 import json
 import sqlite3
 from collections import Counter, defaultdict
@@ -81,9 +84,54 @@ def attempts(out, m, req, rows):
     return main, errors, summary
 
 
+def verify_remote(out, m, req, rows):
+    job = json.loads(zlib.decompress((out / "work.zlib").read_bytes()))
+    require(job["config_id"] == m["config_id"] and job["config"]["decode"] == m["config"]["decode"]
+            and job["config"]["judge"]["url"] == m["config"]["judge"]["url"]
+            and job["prompts"] == {u: r["prompt"] for u, r in req.items()}, "remote input mismatch")
+    for name, items in zip(("smoke", "probe"), samples(req, rows), strict=True):
+        require(job[name] == [r["judge_id"] for r in items], name)
+    services = list(out.glob("service-*.json"))
+    require(services, "no service verification")
+    for path in services:
+        service = json.loads(path.read_text())
+        require(service["match"] and service["tokens"] == job["token_check"]["ids"]
+                and service["version"]["version"] == m["config"]["vllm"]
+                and service["models"]["data"][0]["id"] == m["config"]["judge"]["model"]
+                and 'enable_prefix_caching="False"' in service["cache"][0], path)
+    prior = json.loads((out / "prior_diagnostics.json").read_text())
+    for record in prior.values():
+        require(set(record["invalid_uids"]) <= req.keys(), "missing retry")
+    return {k: dict(attempts=v["attempts"], distinct_rejudged=len(v["invalid_uids"]))
+            for k, v in prior.items()}
+
+
+def verify_baseline(rows):
+    groups = defaultdict(list)
+    for row in rows:
+        if row["order_id"] == 0:
+            groups[row["dataset"], row["k"]].append(row)
+    require(len(groups) == 40, "missing original cells")
+    with Path(__file__).parents[1].joinpath("V6_ORIGINAL_QUALITY_COST.csv").open() as f:
+        for r in csv.DictReader(f):
+            if r["dataset"] not in {"nq", "triviaqa", "musique", "hotpotqa", "frames"}:
+                continue
+            group = groups.pop((r["dataset"], int(r["k"])))
+            require(len(group) == 200, "BM25 denominator")
+            for field, old in (("string_acc", "acc"), ("em", "em"), ("f1", "f1"),
+                               ("reader_tokens", "mean_input_tokens")):
+                require(math.isclose(float(r[old]), sum(v[field] for v in group)/200, abs_tol=1e-12),
+                        (r["dataset"], r["k"], field))
+    require(not groups, "unmatched BM25 cells")
+
+
 def export(out):
     m, req, rows = workload(out)
     main, errors, summary = attempts(out, m, req, rows)
+    verify_baseline(rows)
+    summary["baseline_cells_verified"] = 40
+    if m["config"].get("execution"):
+        summary["prior_diagnostics"] = verify_remote(out, m, req, rows)
     for row in rows:
         uid = row["judge_id"]
         if row["status"] == "ok":

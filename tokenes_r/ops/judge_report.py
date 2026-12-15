@@ -42,8 +42,10 @@ def render(out, audit, stats, sample, cases):
                   f'| {p["before"]["n"]:,} / {t["n"]:,} | {t["total"]:,} | {t["mean"]:.2f} | {dist} |')
     md += ["", "## 稳定性与执行", "",
            "使用 Qwen2.5-14B-Instruct、vLLM 0.6.1.post1、温度 0、top_p 1、max_tokens 16。"
-           "首次无约束诊断在三轮中各出现 10 次异常，保留记录，未进入主批次。最终运行统一采用 guided_choice 限定 TRUE 和 FALSE。"
+           "首次无约束诊断在三轮中各出现 10 次异常，保留记录，未进入主批次。跨机测试另有 10 次连接错误。最终运行在 A800 本机统一采用 guided_choice 限定 TRUE 和 FALSE，覆盖此前全部异常输入。"
            "仅接受正常结束的单词输出，检查每次返回的模型与 token 数。新运行重新执行十条冒烟测试和各档两轮独立诊断。", "",
+           "跨机诊断两轮串行分别用时 49.00、53.39 秒，并发 2 用时 36.54、34.93 秒，均为 160/160 判定一致。"
+           "并发 4 首轮用时 24.66 秒，有 1 条变化，第二轮发生连接故障。下表为最终 A800 本机回环测量。", "",
            "每轮同一批 160 个唯一输入，每组每档按原判定各选两条。对比首轮串行。"
            "候选两轮均须零差异且都快于两次串行，取较慢轮耗时最短的一档。引擎同时最多执行四个序列。", "",
            "| 客户端并发 | 各轮耗时（秒） | 各轮请求/秒 | 各轮不同判定数 |", "|---:|---:|---:|---:|"]
@@ -113,7 +115,23 @@ def render(out, audit, stats, sample, cases):
         counts, budgets = Counter(map(cell, group)), Counter(r["k"] for r in group)
         md.append(f'| {NAMES[d]} | {len(set(r["qid"] for r in group))} | ' +
                   " / ".join(str(counts[c]) for c in CELLS)+" | "+" / ".join(str(budgets[k]) for k in GRID)+" |")
-    md += ["", "复核命令、逐条文件与盲评操作见 [运行说明](JUDGE_RUNBOOK.md)。"]
+    md += ["", "## 分歧摘录", "",
+           "以下按数据集和方向各选一例，排除本轮盲评的全部题目。优先选择在同一档重复出现次数多的预测，并列取哈希最小者。"
+           "问题与参考列表完整保留，分歧本身不代表某套评分正确。", ""]
+    hidden = {(r["dataset"], r["qid"]) for r in sample}
+    for d in DATASETS:
+        for c in ("01", "10"):
+            available = [r for r in cases if r["dataset"] == d and r["direction"] == c
+                         and (d, r["qid"]) not in hidden]
+            if not available:
+                continue
+            r = min(available, key=lambda r: (-r["frequency"], r["judge_id"]))
+            md += [f'**{NAMES[d]} · {c[0]}→{c[1]} · k={r["k"]} · QID {r["qid"]} · order {r["order_id"]}**', ""]
+            for field, title in zip(("Question", "Reference answer(s)", "Predicted answer"),
+                                    ("问题", "标准答案", "预测")):
+                md += [f'- {title}　' + encode(r[field]).replace("<", "&lt;").replace(">", "&gt;")]
+            md.append("")
+    md += ["复核命令、逐条文件与盲评操作见 [运行说明](JUDGE_RUNBOOK.md)。"]
     (out / "V6_JUDGE_RESULTS.md").write_text("\n".join(md)+"\n")
 
 

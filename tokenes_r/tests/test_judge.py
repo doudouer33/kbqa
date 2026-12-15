@@ -120,3 +120,28 @@ class JudgeAnalysisTest(unittest.TestCase):
             self.assertEqual(json.loads(conn.request.call_args.args[2]),
                              dict(model=MODEL, prompt=[2, 3], **DECODE))
             self.assertEqual(parse(records[0]["response"], dict(input_tokens=2)), ("ok", 1))
+
+    def test_blind_forms(self):
+        import tempfile
+        from pathlib import Path
+        from tokenes_r.ops.judge_analysis import blind, GRID, DATASETS
+        from tokenes_r.ops.judge_inputs import lines
+        groups = {d: [dict(dataset=d, qid=i, judge_id=i, k=k, status="ok", string_acc=i%2, semantic_acc=i//2%2)
+                      for k in GRID for i in range(200)] for d in DATASETS}
+        req = {i: dict(messages=messages(dict(question=str(i), answers=["A"]), "B")) for i in range(200)}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sample = blind(root, groups, req)
+            self.assertEqual(len({(r["dataset"], r["qid"]) for r in sample}), 500)
+            for name in ("reviewer_a", "reviewer_b", "adjudication"):
+                form = list(lines(root / (name+".jsonl")))
+                self.assertEqual([r["blind_id"] for r in form], [r["blind_id"] for r in sample])
+                for row in form:
+                    self.assertIsNone(row["human_score"])
+                    self.assertEqual(set(row), {"blind_id", "Question", "Reference answer(s)", "Predicted answer",
+                                                 "human_score", "notes"})
+            self.assertEqual(blind(root, groups, req), sample)
+            (root / "reviewer_a.jsonl").write_text("changed")
+            with self.assertRaises(ValueError):
+                blind(root, groups, req)
+            self.assertEqual((root / "reviewer_a.jsonl").read_text(), "changed")
