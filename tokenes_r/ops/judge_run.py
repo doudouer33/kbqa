@@ -1,39 +1,24 @@
 """Smoke, reproducibility probes and resumable 14B-only judging."""
 import argparse
 import json
+import hashlib
 import sqlite3
 import time
 from collections import Counter
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import closing
 from pathlib import Path
 
-from tokenes_r.adapters import ServiceError, request_json
-from tokenes_r.g0 import sha256
-from .judge_inputs import (DATASETS, DECODE, MODEL, SOURCE_ID, SYSTEM, digest, encode, lines,
-                           require, save)
+from tokenes_r.adapters import request_json
+from .judge_worker import stream
+from .judge_pack import workload, samples
+from .judge_inputs import MODEL, encode, save, require
 
 ROUNDS = (1, 1, 2, 2, 4, 4, 16, 16, 32, 32)  # Client concurrency, engine admits four sequences.
 
 
-def workload(out):
-    m = json.loads((out / "manifest.json").read_text())
-    c = m["config"]
-    require(digest(c) == m["config_id"] and c["source_id"] == SOURCE_ID and c["system"] == SYSTEM
-            and c["decode"] == DECODE and c["judge"]["model"] == MODEL
-            and c["prepare_sha256"] == sha256(Path(__file__).with_name("judge_inputs.py"))
-            and all(sha256(out / f) == h for f, h in c["prepared"].items()), "workload changed")
-    req = {r["judge_id"]: r for r in lines(out / "requests.jsonl")}
-    rows = list(lines(out / "mapping.jsonl"))
-    require({r["judge_id"] for r in rows if r["status"] == "ok"} == req.keys()
-            and len(req) == json.loads((out / "input_profile.json").read_text())["all"]["unique"]["n"]
-            and len(rows) == 44000, "bad mapping")
-    return m, req, rows
-
-
 def parse(raw, item):
     if (raw["model"] != MODEL or raw["usage"]["prompt_tokens"] != item["input_tokens"]
-            or not 0 < raw["usage"]["completion_tokens"] <= DECODE["max_tokens"]):
+            or not 0 < raw["usage"]["completion_tokens"] <= 16):
         return "infrastructure", None
     if len(raw["choices"]) == 1:
         choice = raw["choices"][0]
@@ -43,17 +28,23 @@ def parse(raw, item):
     return "invalid_output", None
 
 
-def call(config, item):
-    start = time.time()
-    raw = error = None
-    try:
-        raw = request_json(config["judge"]["url"] + "/completions",
-                           dict(model=MODEL, prompt=item["prompt"], **DECODE), config["timeout_seconds"])
-        status, value = parse(raw, item)
-    except (ServiceError, KeyError, TypeError, AttributeError, ValueError) as exc:
-        status, value, error = "infrastructure", None, str(exc)
-    return dict(judge_id=item["judge_id"], started=start, seconds=time.time()-start,
-                response=raw, status=status, semantic_acc=value, error=error)
+def responses(config, items, workers, deadline):
+    for row in stream([r["prompt"] for r in items], dict(model=MODEL, **config["decode"]),
+                      workers, deadline, config["timeout_seconds"], config["judge"]["url"]):
+        item = items[row.pop("index")]
+        try:
+            status, value = parse(row["response"], item)
+        except (KeyError, TypeError, AttributeError, ValueError) as exc:
+            status, value = "infrastructure", None
+            row["error"] = row["error"] or str(exc)
+        yield dict(judge_id=item["judge_id"], status=status, semantic_acc=value, **row)
+
+
+def identity(config_id):
+    h = hashlib.sha256(config_id.encode())
+    for name in ("judge_run.py", "judge_worker.py"):
+        h.update(Path(__file__).with_name(name).read_bytes())
+    return h.hexdigest()
 
 
 def journal(db, config_id):
@@ -64,43 +55,30 @@ def journal(db, config_id):
             status TEXT NOT NULL, data TEXT NOT NULL);
         CREATE UNIQUE INDEX IF NOT EXISTS completed ON attempts(phase,uid) WHERE status='ok';
     """)
-    identity = digest([config_id, sha256(Path(__file__))])
+    run_id = identity(config_id)
     with db:
-        db.execute("INSERT OR IGNORE INTO metadata VALUES ('identity',?)", (identity,))
-    require(db.execute("SELECT value FROM metadata WHERE name='identity'").fetchone() == (identity,),
+        db.execute("INSERT OR IGNORE INTO metadata VALUES ('identity',?)", (run_id,))
+    require(db.execute("SELECT value FROM metadata WHERE name='identity'").fetchone() == (run_id,),
             "run or implementation changed")
 
 
 def batch(db, phase, config, items, workers, deadline):
-    pending = iter(items)
     started = time.monotonic()
     results = {}
     errors = Counter()
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        active = {}
-        while True:
-            while len(active) < workers and time.time()+config["timeout_seconds"]+5 < deadline:
-                item = next(pending, None)
-                if item is None:
-                    break
-                active[pool.submit(call, config, item)] = item
-            if not active:
-                break
-            for future in wait(active, return_when=FIRST_COMPLETED)[0]:
-                item = active.pop(future)
-                row = future.result()
-                uid = item["judge_id"]
-                with db:
-                    db.execute("INSERT INTO attempts VALUES(?,?,?,?,?)",
-                               (phase, uid, workers, row["status"], encode(row)))
-                if row["status"] == "ok":
-                    results[uid] = row["semantic_acc"]
-                else:
-                    errors[row["status"]] += 1
-                    if sum(errors.values()) >= 10:
-                        raise SystemExit(2)
-                if phase == "main" and (len(results) % 500 == 0 or len(results) == 50):
-                    print(len(results), "successes", round(time.monotonic()-started, 2), "s", errors, flush=True)
+    for row in responses(config, items, workers, deadline):
+        uid = row["judge_id"]
+        with db:
+            db.execute("INSERT INTO attempts VALUES(?,?,?,?,?)",
+                       (phase, uid, workers, row["status"], encode(row)))
+        if row["status"] == "ok":
+            results[uid] = row["semantic_acc"]
+        else:
+            errors[row["status"]] += 1
+            if sum(errors.values()) >= 10:
+                raise SystemExit(2)
+        if phase == "main" and (len(results) % 500 == 0 or len(results) == 50):
+            print(len(results), "successes", round(time.monotonic()-started, 2), "s", errors, flush=True)
     elapsed = time.monotonic()-started
     if len(results) + sum(errors.values()) < len(items):
         raise SystemExit(4)
@@ -110,23 +88,6 @@ def batch(db, phase, config, items, workers, deadline):
     if errors:
         raise SystemExit(2)
     return results, stats
-
-
-def samples(req, rows):
-    # One unique input per dataset, budget and original binary result per pass.
-    buckets = {}
-    for r in rows:
-        if r["judge_id"]:
-            key = r["dataset"], r["k"], r["string_acc"]
-            buckets.setdefault(key, set()).add(r["judge_id"])
-    used, probe = set(), []
-    for _ in range(2):
-        for key in sorted(buckets):
-            uid = min(buckets[key] - used)
-            used.add(uid)
-            probe.append(req[uid])
-    smoke = [req[min(buckets[d, 0, a] - used)] for d in DATASETS for a in (0, 1)]
-    return smoke, probe
 
 
 def select(stats):
@@ -144,11 +105,11 @@ def select(stats):
 
 def diagnose(db, out, config, req, rows, deadline):
     smoke, probe = samples(req, rows)
-    tag = str(time.time_ns())
     url = config["judge"]["url"].removesuffix("/v1")
+    tag = str(time.time_ns())
     for item in smoke:
         remote = request_json(url + "/tokenize", dict(model=MODEL, messages=item["messages"],
-                                                    add_generation_prompt=True), 10)
+                                                     add_generation_prompt=True), 30)
         require(remote["tokens"] == item["prompt"], "server tokenizer mismatch")
     scores, test = batch(db, tag+"-smoke", config, smoke, 1, deadline)
     require(set(scores.values()) == {0, 1}, "smoke must exercise both score mappings")
@@ -175,6 +136,9 @@ def diagnose(db, out, config, req, rows, deadline):
 
 def run(out, deadline):
     m, req, rows = workload(out)
+    if deadline is None:
+        print("verified", len(req), identity(m["config_id"]), [len(s) for s in samples(req, rows)])
+        return
     with closing(sqlite3.connect(out / "judge.sqlite3", timeout=60)) as db:
         journal(db, m["config_id"])
         saved = db.execute("SELECT value FROM metadata WHERE name='decision'").fetchone()
@@ -196,8 +160,4 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--deadline-epoch", type=int)
     args = parser.parse_args()
-    if args.deadline_epoch is None:
-        m, req, rows = workload(args.output)
-        print([len(s) for s in samples(req, rows)])
-    else:
-        run(args.output, args.deadline_epoch)
+    run(args.output, args.deadline_epoch)

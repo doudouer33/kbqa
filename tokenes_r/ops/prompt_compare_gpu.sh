@@ -42,12 +42,29 @@ switch_dir="$remote_base/$remote_session"
 run_dir="$remote_base/$remote_reader"
 local_audit="$output/gpu-$suffix"
 mkdir "$local_audit"
-ssh_options=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=8)
+ssh_options=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=25 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 remote=(ssh -S none -o ClearAllForwardings=yes "${ssh_options[@]}" a800)
 control_dir="$(mktemp -d /tmp/tokenes-formal.XXXXXX)"
 switch_requested=0
 generation_pid=
 verify_script=tokenes_r/cache/p2-prompt-005/verify-reader.py
+if [[ "${4:-}" == --judge-v6 ]]; then
+    # Keep all original service checks. Allow a slower tunnel to return metadata.
+    sed -E 's/timeout=(5|10)\)/timeout=30)/g' "$verify_script" > "$local_audit/verify-reader.py"
+    verify_script="$local_audit/verify-reader.py"
+fi
+
+verify_service() {
+    local attempt
+    for attempt in 1 2 3; do
+        if "$reader_python" "$verify_script" "$1" > "$local_audit/$1-verify-$attempt.tmp"; then
+            cat "$local_audit/$1-verify-$attempt.tmp"
+            return 0
+        fi
+        sleep 2
+    done
+    return 1
+}
 
 cleanup() {
     local code=$? status=
@@ -57,6 +74,7 @@ cleanup() {
         wait "$generation_pid" || true
     fi
     if (( switch_requested )); then
+        remote=(ssh -S none -o ClearAllForwardings=yes "${ssh_options[@]}" a800)
         "${remote[@]}" "touch '$switch_dir/cleanup.request'" || true
         for _ in {1..100}; do
             status=$("${remote[@]}" "if test -f '$switch_dir/7b-restore.status'; then cat '$switch_dir/7b-restore.status'; elif test -f '$switch_dir/exit.status'; then printf not_switched; fi") || true
@@ -67,7 +85,7 @@ cleanup() {
         "${remote[@]}" "cat '$switch_dir/switch.log'; ss -H -ltnp '( sport = :8002 or sport = :8003 )'"             > "$local_audit/recovery.log" 2>&1 || code=1
         "${remote[@]}" "cat '$run_dir/vllm.log'" > "$local_audit/14b-vllm.log" 2>&1 || true
         if [[ "$status" == restored || "$status" == not_switched ]]; then
-            "$reader_python" "$verify_script" 7b > "$local_audit/7b-restored-service.json" || code=1
+            verify_service 7b > "$local_audit/7b-restored-service.json" || code=1
             rg -q 'enable_prefix_caching=.*False' "$local_audit/7b-restored-service.json" || code=1
         else
             code=1
@@ -98,7 +116,7 @@ from tokenes_r.ops.formal_original import DEPLOYMENT_SHA, PROMPT, read_json
 ops, output = map(Path, sys.argv[1:3])
 config = read_json(output / "manifest.json")["config"]
 if sys.argv[3] == "--judge-v6":
-    from tokenes_r.ops.judge_run import workload, samples
+    from tokenes_r.ops.judge_pack import workload, samples
     _, req, rows = workload(output)
     samples(req, rows)
 elif config["prompt"] != PROMPT:
@@ -108,13 +126,17 @@ if (config["deployment_sha256"] != DEPLOYMENT_SHA
     raise SystemExit("Frozen V6 deployment differs")
 PY
 fi
-"$reader_python" "$verify_script" 7b > "$local_audit/7b-before-service.json"
+verify_service 7b > "$local_audit/7b-before-service.json"
 rg -q 'enable_prefix_caching=.*False' "$local_audit/7b-before-service.json"
 if (( timed_run )); then
     exec 9> "$output/.gpu-window.lock"
     flock -n 9
     test -z "$(ss -H -ltn '( sport = :18001 )')"
 fi
+# Establish the dedicated tunnel before switching. Reuse it for guard polling
+# so a slow new SSH handshake cannot abort a healthy model startup.
+ssh -fNT -M -S "$control_dir/control" "${ssh_options[@]}" -o ExitOnForwardFailure=yes     -L 127.0.0.1:18001:127.0.0.1:8003 a800
+remote=(ssh -S "$control_dir/control" -o ClearAllForwardings=yes "${ssh_options[@]}" a800)
 "${remote[@]}" "set -eu; umask 077; mkdir '$switch_dir' '$run_dir'; printf '%s\n' '$other_pid' > '$switch_dir/gpu3-other-pid'"
 for file in start-14b-nas.command.sh switch-gpu3.command.sh; do
     sed "s/tokenes-r-formal-14b-tfds-001/$remote_reader/g" "$ops/$file" |
@@ -131,7 +153,6 @@ if (( timed_run )); then
 fi
 switch_requested=1
 "${remote[@]}" "tmux new-session -d -s '$remote_session' -c '$switch_dir' 'exec bash switch-gpu3.command.sh'"
-ssh -fNT -M -S "$control_dir/control" "${ssh_options[@]}" -o ExitOnForwardFailure=yes     -L 127.0.0.1:18001:127.0.0.1:8003 a800
 ready=0
 for i in {1..100}; do
     if curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:18001/health >/dev/null 2>&1; then
@@ -144,7 +165,7 @@ for i in {1..100}; do
     sleep 2
 done
 test "$ready" -eq 1
-"$reader_python" "$verify_script" 14b > "$local_audit/14b-ready.json"
+verify_service 14b > "$local_audit/14b-ready.json"
 rg -q 'enable_prefix_caching=.*False' "$local_audit/14b-ready.json"
 
 if (( timed_run )); then
