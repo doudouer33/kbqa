@@ -28,7 +28,7 @@ Evaluation rules:
 - When multiple alternative reference answers are provided, matching any valid alternative is sufficient.
 
 Output exactly one word: TRUE or FALSE."""
-DECODE = dict(temperature=0, top_p=1, max_tokens=16, stream=False, n=1)
+DECODE = dict(temperature=0, top_p=1, max_tokens=16, stream=False, n=1, guided_choice=["TRUE", "FALSE"])
 DATASETS = ("nq", "triviaqa", "hotpotqa", "musique", "frames")
 GRID = {0: 1, 1: 1, 2: 2, 4: 8, 8: 8, 16: 8, 32: 8, 64: 8}
 SOURCE_ID = "7278bcd949b9313a4c62dd3031895f601c6650ef321c5071155727d9c29fc776"

@@ -13,7 +13,7 @@ from tokenes_r.g0 import sha256
 from .judge_inputs import (DATASETS, DECODE, MODEL, SOURCE_ID, SYSTEM, digest, encode, lines,
                            require, save)
 
-ROUNDS = (1, 1, 2, 2, 4, 4)
+ROUNDS = (1, 1, 2, 2, 4, 4, 16, 16, 32, 32)  # Client concurrency, engine admits four sequences.
 
 
 def workload(out):
@@ -160,6 +160,7 @@ def diagnose(db, out, config, req, rows, deadline):
         if i == 0:
             baseline = scores
         trial["different"] = [u for u in baseline if scores[u] != baseline[u]]
+        print("different", len(trial["different"]), flush=True)
         stats.append(trial)
     workers = select(stats)
     rate = len(probe)*2 / sum(t["seconds"] for t in stats if t["workers"] == workers)
