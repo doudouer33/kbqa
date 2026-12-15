@@ -36,3 +36,40 @@ def samples(req, rows):
             probe.append(req[uid])
     smoke = [req[min(buckets[d, 0, a] - used)] for d in DATASETS for a in (0, 1)]
     return smoke, probe
+
+
+def prepare_remote(src, out, verification):
+    """Reuse the exact audited inputs. Transfer IDs and a synthetic tokenizer check only."""
+    import shutil
+    import zlib
+    from .judge_inputs import encode, save
+    from .judge_run import identity
+    m, req, rows = workload(src)
+    out.mkdir(mode=0o700)
+    for f in (*m["config"]["prepared"], "source_audit.json"):
+        shutil.copyfile(src / f, out / f)
+    config = m["config"]
+    config["judge"]["url"] = "http://127.0.0.1:8003/v1"
+    config["execution"] = "A800 loopback under independent NAS GPU guard"
+    config["input_manifest"] = sha256(src / "manifest.json")
+    config_id = digest(config)
+    save(out / "manifest.json", dict(config_id=config_id, config=config))
+    smoke, probe = samples(req, rows)
+    check = json.loads(verification.read_text())
+    require(check["token_ids_match"] and check["tokenize_request"]["model"] == MODEL, "probe")
+    job = dict(config_id=config_id, config={k: config[k] for k in ("decode", "timeout_seconds")},
+               prompts={u: r["prompt"] for u, r in req.items()},
+               smoke=[r["judge_id"] for r in smoke], probe=[r["judge_id"] for r in probe],
+               token_check=dict(request=check["tokenize_request"], ids=check["local_token_ids"]))
+    job["config"]["judge"] = dict(url=config["judge"]["url"])
+    (out / "work.zlib").write_bytes(zlib.compress(encode(job).encode()))
+    print(config_id, identity(config_id), sha256(out / "work.zlib"))
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    for name in ("src", "out", "verification"):
+        parser.add_argument(name, type=Path)
+    args = parser.parse_args()
+    prepare_remote(args.src, args.out, args.verification)

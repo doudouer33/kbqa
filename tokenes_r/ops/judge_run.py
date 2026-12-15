@@ -8,10 +8,28 @@ from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
-from tokenes_r.adapters import request_json
-from .judge_worker import stream
-from .judge_pack import workload, samples
-from .judge_inputs import MODEL, encode, save, require
+if __package__:
+    from .judge_worker import stream
+else:
+    from judge_worker import stream
+
+MODEL = "Qwen2.5-14B-Instruct"
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def encode(value):
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
+def save(path, value):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(encode(value))
+    tmp.replace(path)
+
 
 ROUNDS = (1, 1, 2, 2, 4, 4, 16, 16, 32, 32)  # Client concurrency, engine admits four sequences.
 
@@ -42,7 +60,7 @@ def responses(config, items, workers, deadline):
 
 def identity(config_id):
     h = hashlib.sha256(config_id.encode())
-    for name in ("judge_run.py", "judge_worker.py"):
+    for name in ("judge_run.py", "judge_worker.py", "judge_remote.py"):
         h.update(Path(__file__).with_name(name).read_bytes())
     return h.hexdigest()
 
@@ -103,14 +121,9 @@ def select(stats):
     return min(eligible, key=eligible.get)
 
 
-def diagnose(db, out, config, req, rows, deadline):
-    smoke, probe = samples(req, rows)
-    url = config["judge"]["url"].removesuffix("/v1")
+def diagnose(db, out, config, req, diagnostic, deadline):
+    smoke, probe = diagnostic
     tag = str(time.time_ns())
-    for item in smoke:
-        remote = request_json(url + "/tokenize", dict(model=MODEL, messages=item["messages"],
-                                                     add_generation_prompt=True), 30)
-        require(remote["tokens"] == item["prompt"], "server tokenizer mismatch")
     scores, test = batch(db, tag+"-smoke", config, smoke, 1, deadline)
     require(set(scores.values()) == {0, 1}, "smoke must exercise both score mappings")
     test["scores"] = scores
@@ -134,11 +147,7 @@ def diagnose(db, out, config, req, rows, deadline):
     return decision
 
 
-def run(out, deadline):
-    m, req, rows = workload(out)
-    if deadline is None:
-        print("verified", len(req), identity(m["config_id"]), [len(s) for s in samples(req, rows)])
-        return
+def execute(out, deadline, m, req, diagnostic):
     with closing(sqlite3.connect(out / "judge.sqlite3", timeout=60)) as db:
         journal(db, m["config_id"])
         saved = db.execute("SELECT value FROM metadata WHERE name='decision'").fetchone()
@@ -146,13 +155,30 @@ def run(out, deadline):
             decision = json.loads(saved[0])
             require(decision == json.loads((out / "concurrency.json").read_text()), "decision changed")
         else:
-            decision = diagnose(db, out, m["config"], req, rows, deadline)
+            decision = diagnose(db, out, m["config"], req, diagnostic, deadline)
         done = {u for u, in db.execute("SELECT uid FROM attempts WHERE phase='main' AND status='ok'")}
         require(done <= req.keys(), "foreign keys")
         todo = [item for uid, item in req.items() if uid not in done]
         print(len(todo), "pending", flush=True)
         if todo:
             batch(db, "main", m["config"], todo, decision["workers"], deadline)
+
+
+def run(out, deadline):
+    from .judge_pack import workload, samples
+    m, req, rows = workload(out)
+    diagnostic = samples(req, rows)
+    if deadline is None:
+        print("verified", len(req), identity(m["config_id"]), [len(s) for s in diagnostic])
+        return
+    if deadline > time.time():
+        from tokenes_r.adapters import request_json
+        url = m["config"]["judge"]["url"].removesuffix("/v1")
+        for item in diagnostic[0]:
+            remote = request_json(url + "/tokenize", dict(model=MODEL, messages=item["messages"],
+                                                         add_generation_prompt=True), 30)
+            require(remote["tokens"] == item["prompt"], "server tokenizer mismatch")
+    execute(out, deadline, m, req, diagnostic)
 
 
 if __name__ == "__main__":
