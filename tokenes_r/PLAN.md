@@ -1,7 +1,7 @@
 # PLAN.md — TokenES-R 前置检查
 
 - 制定日期：2026-12-07
-- 依据：TokenES-R_v2_正式实验方案.md（2026-12-05）
+- 依据：docs/protocol/TokenES-R_v2_正式实验方案.md（2026-12-05）
 - 当前范围：V6 G0 与 G2 试点 44,000 条已验收。本轮仅用 Qwen2.5-14B-Instruct 做统一候选语义评价及人工盲评抽样，保留正式字符串协议。
 - 已批准范围调整：Adaptive-RAG 不再是 E2 必跑方法，仅保留相关工作与可选端到端对照；E1 不变。正式方案原文由用户同步。
 - P1 已批准的工程设置：G0 预试复用 HotpotQA 2017 Elasticsearch BM25，标记 `provisional`，G1 后用正式索引复核。P1 使用原始 `hotpot_train_v1.1.json`，按 qid 排序后用 seed 42 抽样。本机负责数据、检索、编排和评价，A800 通过 OpenAI 兼容接口负责 Reader。P1 只做实现和 CPU 验证，实际生成属于后续阶段。
@@ -41,7 +41,7 @@
 
 ### P1. 实现 G0 最小闭环
 
-实现入口为 `python -m tokenes_r.g0`，实际文件和命令见 README.md。
+实现入口为 `python -m tokenes_r.g0`，实际文件和命令见 [启动说明](docs/runbooks/START.md)。
 
 - [x] 实现独立的单步 Pipeline 和服务薄适配器。
 - [x] 统一问题记录并按固定 seed 不放回采样，保存来源和清单。
@@ -63,7 +63,7 @@
 
 ### P3. G0 预试与正式复核
 
-用户确认 200 题旧索引预试完整通过数值条件，14B 翻转 33/200（16.5%）。其单条格式错误按冻结规则计错。V4 Prompt、Reader 设置和评分口径沿用 [P3_PROTOCOL.md](P3_PROTOCOL.md)。下方为统一语料正式复核的验收项。
+用户确认 200 题旧索引预试完整通过数值条件，14B 翻转 33/200（16.5%）。其单条格式错误按冻结规则计错。V4 Prompt、Reader 设置和评分口径沿用 [P3_PROTOCOL.md](docs/protocol/P3_PROTOCOL.md)。下方为统一语料正式复核的验收项。
 
 - [x] 确认 200 题清单、正式/预试语料身份、阈值、prompt、解码和输出路径。正式门槛为 14B 至少 20/200 道完整题翻转；GPU 切换按既有授权与恢复规则执行。
 - [x] TFDS 正式 G0 的 7B 完成 800/800 条并通过独立输入、评分及续跑复核。
@@ -100,20 +100,20 @@
 
 ## 4. G0′、G1 与后续 gate
 
-- [x] G0′ 核实官方发布、行 ID 与标注。按用户批准的 seed 42 固定项目自定义 FRAMES-dev 200 题、FRAMES-test 624 题及测试五折，冻结在 [frames_split_v1.json](frames_split_v1.json)。两组聚合分布和复核命令见 [FRAMES_RUNBOOK.md](FRAMES_RUNBOOK.md) 与 [PROGRESS.md](PROGRESS.md)。
+- [x] G0′ 核实官方发布、行 ID 与标注。按用户批准的 seed 42 固定项目自定义 FRAMES-dev 200 题、FRAMES-test 624 题及测试五折，冻结在 [frames_split_v1.json](frames_split_v1.json)。两组聚合分布和复核命令见 [FRAMES_RUNBOOK.md](docs/runbooks/FRAMES_RUNBOOK.md) 与 [PROGRESS.md](docs/history/PROGRESS.md)。
 - [x] G0′ 只在 FRAMES-dev 上完成问题文本折外回归。Spearman 为 0.2132（95% CI 0.0786–0.3454），未达初定门槛。用户接受此结果并采用 v2 备选策略，复杂层按题型区分，弱化层内逐题分配主张。冻结划分、预测及门槛沿用原记录。
-- [x] G1 盘点双机、核实语料及软件版本，形成 100 词独立分段和可恢复的下载、建索引与合并流程。使用已确认的 PowerEdge 专用数据目录，见 [G1_RUNBOOK.md](G1_RUNBOOK.md)。
+- [x] G1 盘点双机、核实语料及软件版本，形成 100 词独立分段和可恢复的下载、建索引与合并流程。使用已确认的 PowerEdge 专用数据目录，见 [G1_RUNBOOK.md](docs/runbooks/G1_RUNBOOK.md)。
 - [x] G1 历史 `20231101.en` 自然语料、BM25 索引及 top-64 均已验收。
 - [x] G1 冻结四个训练集各 200 题及既有 FRAMES-dev 200 题。保存 [1,000 题清单](g1_samples_v1.json)，作为后续 G2 候选样本。
-- [x] G1 复用已验收的 HotpotQA top-64，其余 800 题各检索一次。核对自然快照和固定前缀的覆盖，保存逐题记录和曲线。FRAMES 快照覆盖低于 90%，见 [G1 诊断](G1_DIAGNOSTIC.md)。
+- [x] G1 复用已验收的 HotpotQA top-64，其余 800 题各检索一次。核对自然快照和固定前缀的覆盖，保存逐题记录和曲线。FRAMES 快照覆盖低于 90%，见 [G1 诊断](results/g1/G1_DIAGNOSTIC.md)。
 - [x] G1 在 CPU 上核对旧缓存与 V4 Reader 接口。
 - [x] 按同一直接标题规则核查冻结 FRAMES-dev。新语料覆盖 610/621（98.23%），超过 90%，旧语料覆盖 492/621（79.23%）。
-- [x] 覆盖通过后完成新语料的独立索引、Top-64 及八档召回诊断。五组的新旧对照与时效性结果见 [G1_TFDS_DIAGNOSTIC.md](G1_TFDS_DIAGNOSTIC.md)。
+- [x] 覆盖通过后完成新语料的独立索引、Top-64 及八档召回诊断。五组的新旧对照与时效性结果见 [G1_TFDS_DIAGNOSTIC.md](results/g1/G1_TFDS_DIAGNOSTIC.md)。
 - [x] 用户冻结 TFDS `20230601.en/1.0.0`，确认直接复用现有 Top-64；不再更换语料或调整 BM25。
 - [x] 在冻结的 FRAMES-dev 上用 14B 完成八档各 200 条原序主观测。用标准答案 Acc、EM、F1 和实际输入 token 报告质量–成本曲线；按题配对估计各档差值的区间。保留可按题和预算复用的原序生成结果。
 - [x] 冻结 100 条互异题的人工盲评分校准样本及两份独立评分表与一份裁决表。
 - [ ] 完成真人盲评、分歧裁决及人工共识与自动评分差异分析。
-- [x] 汇总独立的正式 G0 与 G1 判定。G1 满足召回与质量曲线非平坦条件，闭卷 Acc 14.0% 为最高点，检索增益仍待解释。运行命令与产物见 [正式 Reader 操作清单](FORMAL_READER_RUNBOOK.md)。
+- [x] 汇总独立的正式 G0 与 G1 判定。G1 满足召回与质量曲线非平坦条件，闭卷 Acc 14.0% 为最高点，检索增益仍待解释。运行命令与产物见 [正式 Reader 操作清单](docs/runbooks/FORMAL_READER_RUNBOOK.md)。
 
 v2 规定 12 月 12 日前完成前置检查，具体阈值在开跑前与师兄确认。
 
@@ -131,7 +131,7 @@ v2 规定 12 月 12 日前完成前置检查，具体阈值在开跑前与师兄
 
 ## Reader Prompt 对照验证
 
-V4/V5 的 600 条配对观测已完成，含 520 条新请求及 80 条历史 V4。结果及复核入口见 [Prompt 对照报告](PROMPT_COMPARISON.md)。
+V4/V5 的 600 条配对观测已完成，含 520 条新请求及 80 条历史 V4。结果及复核入口见 [Prompt 对照报告](results/prompt_comparison/PROMPT_COMPARISON.md)。
 
 - 五组各从 G1 冻结的 200 题中按 qid 排序，以 Python seed 42 分组独立无放回抽 20 题。配对比较原序 k=0、8、64 的 V4 与候选 V5，共 600 个键。使用原 14B、正式 TFDS Top-64 缓存、解码和评分。
 - 逐条核对历史 V4 的问题、cache、段落顺序、完整 Prompt token、Reader 配置、usage 和评分。补跑剩余 V4 与 300 条 V5。先试跑每组一题，主批次按键复用试跑结果。
@@ -146,9 +146,9 @@ V6 追加对照沿用同一清单和 k=0、8、64。V6 的系统文本要求在�
 - [x] 用冻结的 TFDS Top-64 和原 Qwen2.5-14B-Instruct 设置，逐条核验并导入 300 条同配置 V6 观测。
 - [x] 每数据集、每预算各选一个诊断槽位，验证两轮串行及并发 2、4。两轮串行 40/40 全文一致，并发 2、4 分别有 11、13 条不同，冻结本批次请求并发为 1。
 - [x] 补齐剩余 7,700 条，共 8,000 条。
-- [x] 按数据集和全体逐档汇报 Acc、EM、F1、输入和输出 token、拒答率、截断率、延迟，生成质量–成本曲线。FRAMES 保留字符串评分与完整预测，供 Judge 协议确定后重评分。[正式结果](V6_ORIGINAL_RESULTS.md)。
+- [x] 按数据集和全体逐档汇报 Acc、EM、F1、输入和输出 token、拒答率、截断率、延迟，生成质量–成本曲线。FRAMES 保留字符串评分与完整预测，供 Judge 协议确定后重评分。[正式结果](results/v6_original/V6_ORIGINAL_RESULTS.md)。
 
-原序基线的生成与审计入口见 [正式 Reader 操作清单](FORMAL_READER_RUNBOOK.md#v6-正式原序基线)。
+原序基线的生成与审计入口见 [正式 Reader 操作清单](docs/runbooks/FORMAL_READER_RUNBOOK.md#v6-正式原序基线)。
 
 ## V6 正式 G0 复核及 G2 试点生成
 
@@ -163,7 +163,7 @@ V6 追加对照沿用同一清单和 k=0、8、64。V6 的系统文本要求在�
 - [x] 14B 试跑，串行与并发 2、4、16、32 各复测两轮。并发 2 全部一致，独立完成 16,019 个请求，复核共享服务恢复。
 - [x] 汇报分组配对差、按问题聚类的 bootstrap 区间、分歧、翻转和原序成本曲线。每组盲抽 100 条互异题，分层覆盖 k 和两评分组合。人工评分待后续独立完成。
 
-[本轮结果](V6_JUDGE_RESULTS.md) 已归档。部分明确表示信息不足的答案获得 TRUE，待人工验证。保留正式指标，不重新判定 gate，不构造 G2 标签或训练路由器。
+[本轮结果](results/judge/V6_JUDGE_RESULTS.md) 已归档。部分明确表示信息不足的答案获得 TRUE，待人工验证。保留正式指标，不重新判定 gate，不构造 G2 标签或训练路由器。
 
 ## 5. 尚需确认的实现决定
 

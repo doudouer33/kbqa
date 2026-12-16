@@ -214,7 +214,7 @@ curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:18001/v1/models
 
 ## 4. 运行与验收
 
-参考 [README.md](README.md) 的 `g0_smoke`，设置 `G0_ES_URL=http://127.0.0.1:19220`、`G0_ES_INDEX_UUID=-haaVa3LTPuOLKELkUdPgQ`、`G0_14B_URL=http://127.0.0.1:18001/v1` 和两个 Reader release。第一阶段前用校验后的 checkpoint 与部署命令确定 14B 身份。第二阶段前核实实际部署相符，并用合成消息检查 14B `/tokenize` 与本机 token ID。
+参考 [启动说明](START.md) 的 `g0_smoke`，设置 `G0_ES_URL=http://127.0.0.1:19220`、`G0_ES_INDEX_UUID=-haaVa3LTPuOLKELkUdPgQ`、`G0_14B_URL=http://127.0.0.1:18001/v1` 和两个 Reader release。第一阶段前用校验后的 checkpoint 与部署命令确定 14B 身份。第二阶段前核实实际部署相符，并用合成消息检查 14B `/tokenize` 与本机 token ID。
 
 - 先运行 `g0_smoke --only-reader 7b`，切换后在同一个目录执行 `g0_smoke --resume --only-reader 14b`。采用并发 1 和候选 `g0-en-v1-candidate`，`temperature=0`、`top_p=1`、`max_tokens=256`。分别保存实际命令、配置、日志和 wall time。
 - 对照 SQLite 尝试记录、`retrieval.jsonl` 和 `contexts.jsonl`，确认五个 qid 各一次检索，每题原序加三种互异排列。对照两端 JSONL 核实段落 IDs、原始排名和完整 messages 相同，每 Reader 恰有 20 个独立有效键。

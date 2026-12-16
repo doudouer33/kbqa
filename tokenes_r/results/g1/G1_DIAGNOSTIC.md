@@ -2,7 +2,7 @@
 
 2026-12-09 · `g1-diagnostic-001` · 5 个数据集各 200 题。实验输入来自训练集和已冻结的 FRAMES-dev。正式 G1 判定仍需统一语料决策和 FRAMES-dev Reader 质量曲线。
 
-这份报告记录旧 `20231101.en` 索引的历史运行及当时的提案。现行 TFDS 语料和标准答案评价协议见 [G1_RUNBOOK.md](G1_RUNBOOK.md)。
+这份报告记录旧 `20231101.en` 索引的历史运行及当时的提案。现行 TFDS 语料和标准答案评价协议见 [G1_RUNBOOK.md](../../docs/runbooks/G1_RUNBOOK.md)。
 
 ## 样本与检索口径
 
@@ -14,7 +14,7 @@
 | MuSiQue | 官方 v1.0 MuSiQue-Answerable `musique_ans_v1.0_train.jsonl`，19,938 条 | 原始 `id`、问题、标准答案及别名；`is_supporting` 段落下标与问题分解的证据下标一致，标题去重 |
 | FRAMES | 官方固定 TSV 824 条中的项目内 FRAMES-dev 200 条 | 原始行 ID、`Prompt`、`Answer`、`wiki_links` 与编号标注列；两套文章定位符逐题核对一致 |
 
-NQ 和 TriviaQA 使用 DPR 官方单独发布的 QA 训练文件。它们提供数据集的开域 QA 训练划分，ID 为固定源中的从 0 开始逻辑记录号。用 Python `random.Random(42)` 在排序 ID 上无放回抽取；MuSiQue 用原始字符串 ID，HotpotQA 与 FRAMES 沿用现有冻结顺序。五组各有 200 个唯一 ID 和 200 个不同问题字符串。FRAMES 划分复核仅比较冻结行 ID 和折清单，解析标注与运行实验限 dev 的 200 道。四个训练数据集读取各自的训练文件。最终测试题未用于诊断和调参。来源、SHA-256 及固定 qid 详见 [冻结清单](g1_samples_v1.json)。[DPR 发布文件](https://github.com/facebookresearch/DPR/blob/main/dpr/data/download_data.py) · [HotpotQA 官方发布](https://github.com/hotpotqa/hotpot) · [MuSiQue 官方发布](https://github.com/stonybrooknlp/musique#data) · [FRAMES 冻结源](https://huggingface.co/datasets/google/frames-benchmark/tree/58d9fb6330f3ab1316d1eca12e5e8ef23dcc22ef)
+NQ 和 TriviaQA 使用 DPR 官方单独发布的 QA 训练文件。它们提供数据集的开域 QA 训练划分，ID 为固定源中的从 0 开始逻辑记录号。用 Python `random.Random(42)` 在排序 ID 上无放回抽取；MuSiQue 用原始字符串 ID，HotpotQA 与 FRAMES 沿用现有冻结顺序。五组各有 200 个唯一 ID 和 200 个不同问题字符串。FRAMES 划分复核仅比较冻结行 ID 和折清单，解析标注与运行实验限 dev 的 200 道。四个训练数据集读取各自的训练文件。最终测试题未用于诊断和调参。来源、SHA-256 及固定 qid 详见 [冻结清单](../../g1_samples_v1.json)。[DPR 发布文件](https://github.com/facebookresearch/DPR/blob/main/dpr/data/download_data.py) · [HotpotQA 官方发布](https://github.com/hotpotqa/hotpot) · [MuSiQue 官方发布](https://github.com/stonybrooknlp/musique#data) · [FRAMES 冻结源](https://huggingface.co/datasets/google/frames-benchmark/tree/58d9fb6330f3ab1316d1eca12e5e8ef23dcc22ef)
 
 沿用已验收的 `20231101.en`、Pyserini 1.2.0、Anserini 1.1.1、JDK 21.0.13.1、默认英文 analyzer 和 BM25 `k1=0.9, b=0.4`。HotpotQA 200 条直接从已验收缓存导入，其他 800 道各执行一次本地查询。1,000/1,000 题各保存 64 个唯一段落 ID，按原顺序保留分数、文章 ID、标题、URL 和原正文。检查索引发布清单中的文件哈希，复用运行返回 0 条新增记录且缓存哈希一致。
 
@@ -78,7 +78,7 @@ FRAMES-dev 有 28 题的题面明确提到快照之后的年份，23 题的标�
 ## Reader 和裁判准备
 
 - 以 `(dataset, split, qid)` 连接 `questions.jsonl` 和 `bm25/retrieval.jsonl`，先核对检索及候选语料身份。`g1_retrieval.reader_prefix(row, k)` 直接给 `adapters.prompt_messages` 和 `OpenAIReader.observe` 提供 `title/text` 段落，k=0 给空列表。导入端把验收记录中的 `contents` 映射为 `text`。现行 `g0 run` 是旧 ES top-8 入口，正式运行需要使用冻结前缀的入口及正式运行身份。
-- CPU 预检逐文件匹配 P3 的两套 tokenizer，并对 1,000 题分别渲染 k=0 和 64。7B、14B 均为 0 超限，最大输入 177 和 14,487 tokens，另留 256 输出。用一条实际 HotpotQA 缓存和模拟 transport 对两套 Reader 验证八档的请求、原序、token 检查及主评分。沿用 V4 `g0-en-v4-two-lines`、两套 P3 权重 release、非流式 `temperature=0, top_p=1, n=1, max_tokens=256`、32,768 上下文和 90 秒超时。非 FRAMES 沿用冻结末行提取与 `strict-final-line/p3-provisional-v1`；FRAMES 的主正确性由盲评 72B 裁判确定。[冻结 P3 协议](P3_PROTOCOL.md)
+- CPU 预检逐文件匹配 P3 的两套 tokenizer，并对 1,000 题分别渲染 k=0 和 64。7B、14B 均为 0 超限，最大输入 177 和 14,487 tokens，另留 256 输出。用一条实际 HotpotQA 缓存和模拟 transport 对两套 Reader 验证八档的请求、原序、token 检查及主评分。沿用 V4 `g0-en-v4-two-lines`、两套 P3 权重 release、非流式 `temperature=0, top_p=1, n=1, max_tokens=256`、32,768 上下文和 90 秒超时。非 FRAMES 沿用冻结末行提取与 `strict-final-line/p3-provisional-v1`；FRAMES 的主正确性由盲评 72B 裁判确定。[冻结 P3 协议](../../docs/protocol/P3_PROTOCOL.md)
 - 官方 `Qwen/Qwen2.5-72B-Instruct` BF16 revision `495f39366efef23836d0cfae4fbe635880d2be31` 的清单覆盖 37 个 safetensors 分片，共 145,412,519,312 字节（约 135.4 GiB）。分片集合与张量索引相等，官方树含逐片 LFS SHA-256。PowerEdge 和 A800 已查模型及用户缓存目录内未发现 checkpoint。A800 的四张 80 GiB 卡有 NVLink，盘点空闲分别为 29,349／47,449／69,684／8,661 MiB。BF16 TP=4 平均每卡仅权重约 34.7K MiB，另需 KV cache、运行时及通信余量，当前占用无法支持。NAS `df` 为全局容量，用户配额未核实；容器根盘仅约 4.4 GiB。后续应在获准资源窗口校验 NAS 权重哈希，核对驱动 470.161.03 与候选 vLLM/CUDA 的兼容性，现有 `0.6.1.post1+cu118` 没有为该 72B TP=4 配置做过验收。[Qwen 官方权重目录](https://huggingface.co/Qwen/Qwen2.5-72B-Instruct/tree/495f39366efef23836d0cfae4fbe635880d2be31) · [vLLM 72B 部署参考](https://recipes.vllm.ai/Qwen/Qwen2.5-72B-Instruct)
 - 人工校准方案使用未来 FRAMES-dev 生成结果的 100 条盲抽样，记录 seed 和抽样清单，覆盖不同 k、题型及正确性预判，抽样尽量避免重复问题。人和 72B 都只见问题、标准答案和提取后的预测，隐藏 k、方法、Reader、排序、检索段落和彼此标签。两位标注者独立按语义等价、数值单位、日期及多项答案完整性判定，分歧由第三人裁决。报告原始一致率、人工共识对 72B 的混淆矩阵、误判类型及不确定项。先用 FRAMES-dev 冻结裁判提示、模型 release、解析与失败处理，再进入正式质量评估。
 

@@ -179,7 +179,7 @@ def render(out, audit, stats, sample, cases, excerpts, summary):
                                     ("问题", "标准答案", "预测")):
                 md += [f'- {title}　' + encode(r[field]).replace("<", "&lt;").replace(">", "&gt;")]
             md.append("")
-    md += ["复核命令、逐条文件与盲评操作见 [运行说明](JUDGE_RUNBOOK.md)。"]
+    md += ["复核命令、逐条文件与盲评操作见 [运行说明](../../docs/runbooks/JUDGE_RUNBOOK.md)。"]
     (out / "V6_JUDGE_RESULTS.md").write_text("\n".join(md)+"\n")
 
 

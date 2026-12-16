@@ -53,14 +53,14 @@ bash tokenes_r/ops/prompt_compare_gpu.sh "$run" "$total_window_seconds" \
 
 ## 历史 V4 正式 G0 与 G1
 
-用户确认冻结 TFDS Wikipedia `20230601.en/1.0.0`，直接复用 `g1-tfds-20230601.en-001` 的 Top-64。索引、召回与覆盖的验收见 [G1 TFDS 诊断](G1_TFDS_DIAGNOSTIC.md)。
+用户确认冻结 TFDS Wikipedia `20230601.en/1.0.0`，直接复用 `g1-tfds-20230601.en-001` 的 Top-64。索引、召回与覆盖的验收见 [G1 TFDS 诊断](../../results/g1/G1_TFDS_DIAGNOSTIC.md)。
 
 | 运行 | 数据及输入 | 主观测 |
 | --- | --- | --- |
 | `g0-formal-tfds-001` | P3 的 200 道 HotpotQA train，TFDS Top-8，原序与三个 seed 42 扰动 | 7B、14B 各 800 条 |
 | `g1-reader-tfds-001` | 冻结 FRAMES-dev 200 题，TFDS Top-64 的 `{0,1,2,4,8,16,32,64}` 原序前缀 | 14B 共 1,600 条 |
 
-两轮使用 [P3 冻结协议](P3_PROTOCOL.md) 的 V4、两套 tokenizer 和 Reader release、关闭前缀缓存、单请求串行、90 秒超时、非流式、`temperature=0`、`top_p=1`、`n=1`、`max_tokens=256`。严格抽取唯一 `Final answer:` 末行，基于标准答案计算 Acc、EM 和 F1。格式错误及达到生成上限计零分；API、usage、结束原因和输入长度异常无评分并单列。三次连续可重试的基础设施错误暂停本 Reader。
+两轮使用 [P3 冻结协议](../protocol/P3_PROTOCOL.md) 的 V4、两套 tokenizer 和 Reader release、关闭前缀缓存、单请求串行、90 秒超时、非流式、`temperature=0`、`top_p=1`、`n=1`、`max_tokens=256`。严格抽取唯一 `Final answer:` 末行，基于标准答案计算 Acc、EM 和 F1。格式错误及达到生成上限计零分；API、usage、结束原因和输入长度异常无评分并单列。三次连续可重试的基础设施错误暂停本 Reader。
 
 ## 数据核对与续跑
 
@@ -122,9 +122,9 @@ MPLCONFIGDIR="$g1/mpl-cache" /home/dengxin/miniconda3/envs/adaptiverag/bin/pytho
   -m tokenes_r.ops.formal_plot "$g1"
 ```
 
-用户于 2026-12-10 持续授权在 GPU 3 上切换共享 7B 和本项目专用 14B。历史命令的授权环境变量是运行护栏，可在遵守 [AGENTS.md](AGENTS.md) 的持续授权及恢复条件时设置。实测每轮耗时和维护窗口仍独立记录。
+用户于 2026-12-10 持续授权在 GPU 3 上切换共享 7B 和本项目专用 14B。历史命令的授权环境变量是运行护栏，可在遵守 [AGENTS.md](../../AGENTS.md) 的持续授权及恢复条件时设置。实测每轮耗时和维护窗口仍独立记录。
 
-V4/V5/V6 小样本对照使用 [独立入口与操作清单](PROMPT_COMPARISON.md)，采用同一组 A800 身份检查、14B 启动参数和恢复程序。V6 从冻结的 V4/V5 逐题清单及 Top-64 缓存读取输入，独立 journal 只写 V6 生成尝试。
+V4/V5/V6 小样本对照使用 [独立入口与操作清单](../../results/prompt_comparison/PROMPT_COMPARISON.md)，采用同一组 A800 身份检查、14B 启动参数和恢复程序。V6 从冻结的 V4/V5 逐题清单及 Top-64 缓存读取输入，独立 journal 只写 V6 生成尝试。
 
 ## 统计与人工盲评
 

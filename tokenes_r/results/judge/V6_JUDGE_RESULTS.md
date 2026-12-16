@@ -288,4 +288,4 @@ HotpotQA k=8 单取原序与前三个扰动，共 800 条。该子集与上方�
 - 标准答案　["The Deer Hunter"]
 - 预测　"The movie \"The Deer Hunter\" won the Academy Award for Best Picture in 1979, which is the same year Argentina won its first World Cup in 1978. However, the exact match year-wise is 1978 for the World Cup and 1979 for the Best Picture award."
 
-复核命令、逐条文件与盲评操作见 [运行说明](JUDGE_RUNBOOK.md)。
+复核命令、逐条文件与盲评操作见 [运行说明](../../docs/runbooks/JUDGE_RUNBOOK.md)。

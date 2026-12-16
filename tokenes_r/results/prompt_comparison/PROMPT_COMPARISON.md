@@ -1,16 +1,16 @@
 # 统一 Reader Prompt 对照
 
-本页保留 V4/V5/V6 历史配对结果。用户于 2026-12-10 审阅后冻结 V6 作为正式统一 Reader Prompt。本次对照的 300 条 V6 观测经核验纳入 [五数据集八档原序基线](FORMAL_READER_RUNBOOK.md#v6-正式原序基线)。三版本指标、逐题截断与拒答诊断见 [V6 追加对照](#v6-追加对照)。
+本页保留 V4/V5/V6 历史配对结果。用户于 2026-12-10 审阅后冻结 V6 作为正式统一 Reader Prompt。本次对照的 300 条 V6 观测经核验纳入 [五数据集八档原序基线](../../docs/runbooks/FORMAL_READER_RUNBOOK.md#v6-正式原序基线)。三版本指标、逐题截断与拒答诊断见 [V6 追加对照](#v6-追加对照)。
 
 从 G1 冻结的五个 200 题样本池中各抽 20 题。每组按 qid 排序后独立使用 Python seed 42 无放回抽取。FRAMES 使用 dev，其余为 train。每题以 BM25 原序比较 k=0、8、64 两版 Prompt，共 300 对。
 
-V4 沿用冻结配置。V5 的候选文本位于 [prompt_compare.py](ops/prompt_compare.py) 中的 `V5`。两版仅替换同一 chat template 中的 system 文本，共用相同用户文本、缓存段落与次序。14B 部署、tokenizer、解码、重试及正式评分沿用 [正式 Reader 操作清单](FORMAL_READER_RUNBOOK.md) 与 [P3 协议](P3_PROTOCOL.md)。
+V4 沿用冻结配置。V5 的候选文本位于 [prompt_compare.py](../../ops/prompt_compare.py) 中的 `V5`。两版仅替换同一 chat template 中的 system 文本，共用相同用户文本、缓存段落与次序。14B 部署、tokenizer、解码、重试及正式评分沿用 [正式 Reader 操作清单](../../docs/runbooks/FORMAL_READER_RUNBOOK.md) 与 [P3 协议](../../docs/protocol/P3_PROTOCOL.md)。
 
 历史 V4 来自正式 TFDS G0 的 HotpotQA k=8 原序 20 条和正式 G1 的 FRAMES 三档 60 条。逐条核验问题、标准答案、实际输入 token ID、段落与次序、Reader、引擎 usage 及评分。G0 在原序行附带的扰动 seed 不参与实际输入。试跑使用每组第一道已抽中的题，生成同一个 journal 中的 26 个缺失键，主运行跳过这些键。两版均需新生成时，按题交替先运行的版本。
 
 ## 运行与恢复
 
-在 PowerEdge 的仓库根目录执行。新对照使用独立目录，冻结产物与历史运行均保留。A800 GPU 3 的切换按 [AGENTS.md](AGENTS.md) 持续授权和服务恢复要求执行。下面 GPU 命令的第二项参数是本轮自动恢复触发秒数，第三项是预先通过 NVML 核验的同卡第三方 PID。
+在 PowerEdge 的仓库根目录执行。新对照使用独立目录，冻结产物与历史运行均保留。A800 GPU 3 的切换按 [AGENTS.md](../../AGENTS.md) 持续授权和服务恢复要求执行。下面 GPU 命令的第二项参数是本轮自动恢复触发秒数，第三项是预先通过 NVML 核验的同卡第三方 PID。
 
 ```bash
 export CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONDONTWRITEBYTECODE=1

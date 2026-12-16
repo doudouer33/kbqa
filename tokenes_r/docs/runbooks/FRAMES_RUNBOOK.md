@@ -34,6 +34,6 @@ python -m tokenes_r.frames_gate0 diagnose --source "$work/test.tsv" \
   --manifest tokenes_r/frames_split_v1.json --model-dir "$work/minilm" --output "$work/oof.json"
 ```
 
-2026-12-08 的完整分布、验收和结果见 [PROGRESS.md](PROGRESS.md)。模型与输出位于 Git 忽略目录 `tokenes_r/cache/`。最低复核依赖和实测版本随运行记录保存。
+2026-12-08 的完整分布、验收和结果见 [PROGRESS.md](../history/PROGRESS.md)。模型与输出位于 Git 忽略目录 `tokenes_r/cache/`。最低复核依赖和实测版本随运行记录保存。
 
 [冻结 MiniLM 修订版](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41)

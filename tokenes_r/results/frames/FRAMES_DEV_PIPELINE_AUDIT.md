@@ -11,10 +11,10 @@
 
 ## 复核的输入和输出
 
-1. 从 [冻结划分](frames_split_v1.json) 的 200 个整数 `dev_ids` 按升序取样本池，以 Python 3.12 的 `random.Random(42).sample(sorted(dev_ids), 30)` 无放回抽取。附录按抽取顺序排列，抽样仅依赖 QID。复核仅使用 dev 问题。
-2. 用标准库按列名解析固定版 TSV，以原始行号字段为 QID，将 `Prompt`、`Answer` 与运行的 `questions.jsonl` 逐字比较，另复跑冻结导入函数。200 个 QID 顺序与冻结清单及运行 manifest 相符，问题和答案均为 0 处差异，所有标准答案归一化后均非空。每题只有一个 gold 字符串。 [TSV 导入](g1_samples.py#L69)
-3. 按 `(dataset, split, qid, k, order_id)` 核对 14B 的 1,600 个唯一预测键与上下文键。逐条比对保存的用户消息与同一问题、同一缓存 BM25 前缀生成的输入文本。段落 ID、原始排名、问题文本与引擎报告的输入 token 数全部匹配。逐条比对完整 `prediction` 和 `raw_response.choices[0].text`，并由原始响应和 gold 重算 `status`、`extracted_answer`、Acc、EM、F1。逐条字段和八档缓存汇总的 Acc、EM、F1 一致。 [输入与响应适配](adapters.py#L87) · [评分代码](evaluate.py#L22)
-4. 金标准文章召回沿用 TFDS 诊断口径。同题按 Wikipedia 主机和规范化标题去重，缓存段落须匹配已解析的 TFDS 文章 ID 及标题。在 Reader 实际使用的前 k 段中，以该文章首个段落的位置报告首次命中排名。分母包含快照无匹配的金标准文章。同题文章有命中表示至少一段入选，具体事实是否出现在该段落需逐例判断。复算的 200 题结果与已有 TFDS 逐题召回诊断一致。 [召回代码](g1_recall.py#L34)
+1. 从 [冻结划分](../../frames_split_v1.json) 的 200 个整数 `dev_ids` 按升序取样本池，以 Python 3.12 的 `random.Random(42).sample(sorted(dev_ids), 30)` 无放回抽取。附录按抽取顺序排列，抽样仅依赖 QID。复核仅使用 dev 问题。
+2. 用标准库按列名解析固定版 TSV，以原始行号字段为 QID，将 `Prompt`、`Answer` 与运行的 `questions.jsonl` 逐字比较，另复跑冻结导入函数。200 个 QID 顺序与冻结清单及运行 manifest 相符，问题和答案均为 0 处差异，所有标准答案归一化后均非空。每题只有一个 gold 字符串。 [TSV 导入](../../g1_samples.py#L69)
+3. 按 `(dataset, split, qid, k, order_id)` 核对 14B 的 1,600 个唯一预测键与上下文键。逐条比对保存的用户消息与同一问题、同一缓存 BM25 前缀生成的输入文本。段落 ID、原始排名、问题文本与引擎报告的输入 token 数全部匹配。逐条比对完整 `prediction` 和 `raw_response.choices[0].text`，并由原始响应和 gold 重算 `status`、`extracted_answer`、Acc、EM、F1。逐条字段和八档缓存汇总的 Acc、EM、F1 一致。 [输入与响应适配](../../adapters.py#L87) · [评分代码](../../evaluate.py#L22)
+4. 金标准文章召回沿用 TFDS 诊断口径。同题按 Wikipedia 主机和规范化标题去重，缓存段落须匹配已解析的 TFDS 文章 ID 及标题。在 Reader 实际使用的前 k 段中，以该文章首个段落的位置报告首次命中排名。分母包含快照无匹配的金标准文章。同题文章有命中表示至少一段入选，具体事实是否出现在该段落需逐例判断。复算的 200 题结果与已有 TFDS 逐题召回诊断一致。 [召回代码](../../g1_recall.py#L34)
 
 主要输入在 Git 忽略的运行目录。以下文件哈希可定位本次使用的快照。
 
@@ -45,7 +45,7 @@
 
 ### 字面匹配的实样
 
-Acc 把两边转小写，删除 ASCII 标点和英文冠词并压缩空白，然后检查完整归一化 gold 是否出现在归一化的 Final answer 中。EM 检查归一化整串相等，F1 基于归一化词元重叠。当前规则保留词序差异、数字写法差异以及全名中插入的中间名。 [归一化实现](../official_evaluation/hotpotqa/hotpot_evaluate_v1.py#L8)
+Acc 把两边转小写，删除 ASCII 标点和英文冠词并压缩空白，然后检查完整归一化 gold 是否出现在归一化的 Final answer 中。EM 检查归一化整串相等，F1 基于归一化词元重叠。当前规则保留词序差异、数字写法差异以及全名中插入的中间名。 [归一化实现](../../../official_evaluation/hotpotqa/hotpot_evaluate_v1.py#L8)
 
 | k | 原始 gold | 提取答案或关键片段 | Acc | 人工判读 | 样本 |
 | ---: | --- | --- | ---: | --- | --- |

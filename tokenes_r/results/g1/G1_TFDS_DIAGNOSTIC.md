@@ -14,7 +14,7 @@
 | Lucene 文件清单 | `0ac61d605e0731aabb1b4df27663394a1b2295c719416c6653c4fb0598ef297d` |
 | 新 Top-64 导出 | `654a37979e93edf804e7b73ee52ddc2aa03e3f900f00b5ed9e9223e6b86c7185` |
 
-[TFDS 官方元数据](https://storage.googleapis.com/tfds-data/datasets/wikipedia/20230601.en/1.0.0/dataset_info.json) · [FRAMES 作者的语料说明](https://huggingface.co/datasets/google/frames-benchmark/discussions/12) · [冻结样本清单](g1_samples_v1.json) · [旧 G1 历史运行](G1_DIAGNOSTIC.md)
+[TFDS 官方元数据](https://storage.googleapis.com/tfds-data/datasets/wikipedia/20230601.en/1.0.0/dataset_info.json) · [FRAMES 作者的语料说明](https://huggingface.co/datasets/google/frames-benchmark/discussions/12) · [冻结样本清单](../../g1_samples_v1.json) · [旧 G1 历史运行](G1_DIAGNOSTIC.md)
 
 四个训练集和 FRAMES-dev 各 200 题。每题一次 Top-64 BM25 查询，八档取同一结果的前缀。旧列从旧索引的冻结检索缓存复算。两列均用旧 G1 的直接标题规则，保留同题去重后的原分母。历史报告另外采用过现行重定向、页 ID 和编码补正。
 
@@ -122,5 +122,5 @@ NQ 与 TriviaQA 以答案子串命中作为证据代理。其余三组按文章�
 
 - FRAMES-dev 在 k=64 找回 227/638 次文章标注（35.58%），旧语料为 200/638（31.35%）。仍有 400 次已覆盖的标注未进入 Top-64，另有 11 次标注在快照中标题未对齐。
 - 固定前缀内，五个数据集从 k=16 增至 k=64 的证据召回均上升。MuSiQue 在 k=64 的文章召回提高 1.96 个百分点，答案子串命中下降 3.50 个百分点。
-- 运行产物在 `tokenes_r/cache/g1-tfds-20230601.en-001/`，包含 `curves.csv`、`curves.png`、`comparison.csv`、`per_question_coverage.jsonl`、`bm25/` 和直接标题口径的旧回放。源语料与索引在 PowerEdge 的 `/media/data/hnu2021/dengxin/tokenes-r/wiki-tfds-20230601.en-v1/`。复现命令见 [G1_RUNBOOK.md](G1_RUNBOOK.md)。
+- 运行产物在 `tokenes_r/cache/g1-tfds-20230601.en-001/`，包含 `curves.csv`、`curves.png`、`comparison.csv`、`per_question_coverage.jsonl`、`bm25/` 和直接标题口径的旧回放。源语料与索引在 PowerEdge 的 `/media/data/hnu2021/dengxin/tokenes-r/wiki-tfds-20230601.en-v1/`。复现命令见 [G1_RUNBOOK.md](../../docs/runbooks/G1_RUNBOOK.md)。
 - G1 的语料覆盖和召回诊断已完成。正式 G1 判定还需 FRAMES-dev Reader 质量曲线。后续五组统一按标准答案评分，FRAMES-dev 的 100 条人工评分校准及 L3 问题改写另行开展。

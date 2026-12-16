@@ -112,7 +112,7 @@ def verify_baseline(rows):
         if row["order_id"] == 0:
             groups[row["dataset"], row["k"]].append(row)
     require(len(groups) == 40, "missing original cells")
-    with Path(__file__).parents[1].joinpath("V6_ORIGINAL_QUALITY_COST.csv").open() as f:
+    with Path(__file__).parents[1].joinpath("results/v6_original/V6_ORIGINAL_QUALITY_COST.csv").open() as f:
         for r in csv.DictReader(f):
             if r["dataset"] not in {"nq", "triviaqa", "musique", "hotpotqa", "frames"}:
                 continue

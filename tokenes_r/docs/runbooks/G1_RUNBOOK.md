@@ -1,6 +1,6 @@
 # G1 TFDS Wikipedia 20230601.en 与 BM25
 
-五个数据集共用 FRAMES 原实验采用的 TFDS 清洗版英文 Wikipedia。问答数据集随附的文章只用于读取已有标注。旧 `20231101.en` 语料及索引留在 PowerEdge 的 `/media/data/hnu2021/dengxin/tokenes-r/wiki-20231101.en/`，旧结果见 [G1_DIAGNOSTIC.md](G1_DIAGNOSTIC.md)。
+五个数据集共用 FRAMES 原实验采用的 TFDS 清洗版英文 Wikipedia。问答数据集随附的文章只用于读取已有标注。旧 `20231101.en` 语料及索引留在 PowerEdge 的 `/media/data/hnu2021/dengxin/tokenes-r/wiki-20231101.en/`，旧结果见 [G1_DIAGNOSTIC.md](../../results/g1/G1_DIAGNOSTIC.md)。
 
 ## 1. 固定来源与存储
 
@@ -19,7 +19,7 @@
 - 从 TFRecord 读取全文。以分片编号和分片内零起始行号构造稳定文章 ID。URL 从源标题生成；文章 ID 是 TFDS 记录标识。逐篇按 Python Unicode 空白切词，连续取 100 词、保留尾段，文章之间独立切分。段 ID 为 `20230601.en:<文章记录 ID>:<六位段序号>`。
 - 在分段与建索引前，完整扫描冻结 FRAMES-dev 的唯一文章覆盖率，并计算逐题标注覆盖。沿用 URL 解码、移动站归一、去片段、NFC、下划线与空白归一、casefold 和碰撞处理。双方使用同一直接标题规则。旧指标从已保存的直接匹配记录复算。无法确认的标注保留在分母。若完整语料不可获取或覆盖低于 90%，停止本轮实验并汇报。
 - 复用旧 G1 的 Python 3.12、JDK 21、Pyserini 1.2.0、Anserini 1.1.1、Pyjnius 1.6.1。以默认英文 analyzer 和 `storeRaw` 建索引。BM25 显式固定 `k1=0.9, b=0.4`。完整索引上线前核对文档数、Lucene CheckIndex 和文件 SHA-256。
-- 在新索引上对 [冻结 1,000 题](g1_samples_v1.json) 各检索一次 Top-64。使用同一缓存的 `{0,1,2,4,8,16,32,64}` 前缀复算答案命中、证据召回和 k=16→64 收益。验收包括 1,000 条题键、每题 64 个唯一段 ID、原序、有限分数、正文、标题及来源。旧 Top-64 从历史缓存重放。
+- 在新索引上对 [冻结 1,000 题](../../g1_samples_v1.json) 各检索一次 Top-64。使用同一缓存的 `{0,1,2,4,8,16,32,64}` 前缀复算答案命中、证据召回和 k=16→64 收益。验收包括 1,000 条题键、每题 64 个唯一段 ID、原序、有限分数、正文、标题及来源。旧 Top-64 从历史缓存重放。
 - 正式生成质量协议按标准答案计算 Acc、EM、F1，后续保留 FRAMES-dev 100 条人工盲评校准。L3 问题改写单独执行。正式 G0 和 G1 Reader 直接使用已验收缓存，执行和统计见 [正式 Reader 操作清单](FORMAL_READER_RUNBOOK.md)。
 
 ## 3. 执行和恢复
@@ -61,6 +61,6 @@ MPLCONFIGDIR="$G1_RUN/mpl-cache" "$G1_PLOT_PYTHON" -m tokenes_r.ops.wiki_tfds_pl
 
 - 下载重跑复核已发布文件的 GCS 长度与 MD5，未下载完的文件从 `.part` 续传，失败数据留存排查。全部对象通过后发布 `source-sha256.txt`。
 - `coverage_gate.json` 保存实测分母和门槛判定。源分片按 4 片一组独立分段并建索引。每组保留记录、哈希、文档数和构建日志，并原子发布可恢复分片。最终索引在 `tfds-20230601.en-v1-index/index`，统一计算全量语料的 BM25 统计。
-- 检索增量保存在 SQLite。相同配置恢复时复用已验收记录，只重试失败或缺失的键。最终对照见 `comparison.md`、`comparison.csv`、`curves.csv`、`curves.png` 和逐题记录。绘图使用预装 Matplotlib 的 CPU 环境。当前实测与运行范围见 [PROGRESS.md](PROGRESS.md)。
+- 检索增量保存在 SQLite。相同配置恢复时复用已验收记录，只重试失败或缺失的键。最终对照见 `comparison.md`、`comparison.csv`、`curves.csv`、`curves.png` 和逐题记录。绘图使用预装 Matplotlib 的 CPU 环境。当前实测与运行范围见 [PROGRESS.md](../history/PROGRESS.md)。
 
-本轮实测汇总及逐预算新旧对照见 [G1_TFDS_DIAGNOSTIC.md](G1_TFDS_DIAGNOSTIC.md)。
+本轮实测汇总及逐预算新旧对照见 [G1_TFDS_DIAGNOSTIC.md](../../results/g1/G1_TFDS_DIAGNOSTIC.md)。
