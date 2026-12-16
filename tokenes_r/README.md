@@ -20,3 +20,4 @@ TokenES-R：检索预算路由的稳健监督实验（v2）。在 `kbqa/` 仓库
 - [正式 Reader](docs/runbooks/FORMAL_READER_RUNBOOK.md) · [Judge 操作](docs/runbooks/JUDGE_RUNBOOK.md)
 - [FRAMES 审计](results/frames/FRAMES_DEV_PIPELINE_AUDIT.md) · [旧语料](results/g1/G1_DIAGNOSTIC.md) · [正式语料](results/g1/G1_TFDS_DIAGNOSTIC.md)
 - [Prompt 对照](results/prompt_comparison/PROMPT_COMPARISON.md) · [V6 原序](results/v6_original/V6_ORIGINAL_RESULTS.md) · [候选语义评分](results/judge/V6_JUDGE_RESULTS.md)
+- [G2 双评分试点](results/g2/REPORT.md) · [CPU 复现](docs/runbooks/G2_RUNBOOK.md)
