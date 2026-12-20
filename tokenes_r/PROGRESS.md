@@ -21,3 +21,35 @@ G2 参数及判定见 PLAN。PowerEdge CPU 已完成本地冻结编码及两套�
 ```sh
 /media/data/conda/dengxin/DrKnow_base/bin/python -m unittest discover -s tokenes_r/tests -p test_g2.py
 ```
+
+## Learning curve
+DrKnow_base，CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1，python -m tokenes_r.experiments.learning_curve.check 复核 manifest、标签及 N=800，L1 0.0170567334、L6 −0.0063095706，逐题分数最大差 0。独立目录 cache/learning_curve-2000，下一步在 G1 环境执行 python -m tokenes_r.experiments.learning_curve.prepare。
+
+### 2026-12-19 CPU 阶段（PowerEdge 本机时间）
+- G1 train 源哈希一致，seed 42 排除旧键与规范化题文。初抽 MuSiQue 2hop__136683_80243 的别名 $ 在冻结评分下为空，首次索引校验中断于检索前。保留 precheck，按相同 RNG 从剩余合法题补一题，正式清单见 cache/learning_curve-2000/samples.json。
+- G1 环境 python -m tokenes_r.experiments.learning_curve.prepare 通过索引校验，正在逐题检索。DrKnow_base 执行 routing.encode，新增向量 1000×1024，权重文件指纹相同。原池 train、metrics 已完成 570 个独立拟合，五折 N=800 逐题复现。G2、learning_curve、formal 系列 4+4+11 个测试通过，bash -n 通过。V6 原并发 2/4 未通过完整输出一致性，沿用串行。
+- 本机 18000 起初无监听，tmux lc-7b 重建 SSH 转发，7B 核验通过。实测卡 3 有两个第三方进程，扩展旧保护脚本为 PID 集合，每个 ≤4096 MiB，合计 ≤6800 MiB，保留 74000/26000 MiB 门槛。未切换。下一步用 Reader 环境 python -m tokenes_r.experiments.learning_curve.reader --prepare 核对 24000 输入。
+
+### 05:04 启动前
+Pyserini 1.2.0 正式索引全部文件校验完成，1,000 个检索键各一次。A 组 24,000 键及排列独立核验通过，V6 输入长度预检进行中。原池 metrics、intervals 和 plot 退出正常，七组临时图表限于旧题。见 docs/runbooks/LEARNING_CURVE.md。默认 main 提交并推送被自动审批拒绝，未写远端。
+
+### 05:06 GPU 3
+CPU 预检 81,916,063 token，最长 16,794。窗口 1 由 tmux lc-reader 启动，日志 cache/learning_curve-2000/window1.log，远端 21:05:38 UTC 启动恢复保护，切换时第三方占用 3343 + 2835 MiB。14B 启动后余量 29489 MiB，8003 和本机 18001 已核对。首条实际响应模型和用量一致，真实生成进行中。查看进度 tail -3 tokenes_r/cache/learning_curve-2000/reader/gpu-*/generate-*.log。恢复后按 docs/runbooks/LEARNING_CURVE.md 审计。
+
+### 05:22 后台交接
+用户确认正常运行后可结束会话。真实首批 96/96 正常，四组各 24 条均为 14B，token 核验通过。400 条日志 0.4324 req/s，预计剩余约 15.16 小时。GPU 3 最近核验空闲 26005 MiB，接近 26000 保护阈值，保留自动恢复。tmux lc-reader 持续运行，lc-7b 为共享转发，lc-finish 等待 window1.exit 为 0 且恢复核验通过后执行 finish.sh（含报告）。若非零，先核实恢复，再按运行手册续跑，未完成时不得宣称全量曲线完成。最终结果与恢复尚未实测。查看 tail -4 tokenes_r/cache/learning_curve-2000/reader/gpu-*/generate-*.log 以及 window1.exit、finish.log 和 finish.exit。
+
+### 2026-12-19 18:54 CST 状态复查
+05:33:25 GPU 3 空闲约 25413 MiB，触发 26000 MiB 保护。14B 退出超过原等待窗口，7b-restore.status 为 recovery_failed。窗口和后处理均退出 1。SQLite 成功 668/24000（27 题完整，另 1 题 20 条），3 个 API 错误待补。18:52 复查发现 8002/8003 均无服务，已实时核对卡 3 身份、两第三方占用、余量 75064 MiB 和远端脚本 SHA，使用原 restore_7b 函数恢复。18:53 远端 8002 恢复，本机 18000 verify-reader.py 7b 退出 0，见 cache/learning_curve-2000/7b-recovered.json。第三方仍在，18001 已关。暂停续跑，先处理保护脚本退出等待过短及同卡余量问题。不要沿用第一窗口的 PID 或自动重启。
+
+### 2026-12-19 19:23 CST 第二窗口
+用户要求现在续跑。核实 668 个成功键、Reader 代码哈希不变，4 项曲线单测、保护脚本语法和三种显存进程模拟检查通过。14B 停止等待延长至 300 秒，总恢复预留 900 秒。运行时最低空闲 24000 MiB 且空闲加 Reader 占用至少 74000 MiB，保留两第三方进程限制和实际启停前的 74000 MiB 检查。共享三队列为零后 tmux lc-reader2 启动 72000 秒窗口。远端保护开始 11:23:20 UTC，日志 cache/learning_curve-2000/window2.log。成功恢复后同一 tmux 继续 finish.sh。检查 tail -4 tokenes_r/cache/learning_curve-2000/reader/gpu-20261219T112308Z/generate-*.log 和 window2.exit、finish2.exit。
+
+### 2026-12-19 22:36 CST 第三窗口
+第二窗口在 21:34 因第三方 PID 变化触发恢复，7B 已恢复。用户授权放宽共享检测并继续。第三窗口按实时显存统计，第三方可以换 PID、进入或退出，合计上限 6800 MiB。监控固定本轮大额 NVML 分配作显存核算，发信号仍只依据原 tmux、容器进程和监听身份复核。保留 24000 MiB 空闲和 74000 MiB 恢复检查，加载期间最多 180 秒识别大额分配。客户端可重试错误后健康探测失败时，尝试重连本窗口专用隧道并重新验证身份。连接故障分支尚未实机触发。四项测试通过，包含模拟上次 PID 变化及余量不足。实际启动前两第三方进程 2835+3169 MiB，空队列，22:36:23 保护开始。tmux lc-reader3，查看 tail -4 tokenes_r/cache/learning_curve-2000/reader/gpu-20261219T143612Z/generate-*.log，另见 window3.log、window3.exit、finish3.log、finish3.exit。仅在窗口成功恢复后自动运行 finish.sh。
+
+### 2026-12-20 16:31 CST
+第三窗口生成日志于 10:18 到达 24000，窗口收尾 SSH 超时，退出 1，原后处理未启动。16:29 检查远端 14B 空队列，确认本窗口身份后触发原远端 cleanup.request，16:30:10 开始恢复。已验证远端 8002 和本机 18000 的共享 7B、分词、版本和禁用前缀缓存，18001 关闭。初次空状态留在 initial-restore.status，真实恢复证据在同一 gpu-20261219T143612Z 目录的 second-restore.log、remote-restore.status 和 7b-restored-service.json。16:31:13 通过 tmux lc-finish3 补启动 finish.sh。查看 tail -10 tokenes_r/cache/learning_curve-2000/finish3.log 及 finish3.exit，完整审计与训练尚待完成。
+
+### 2026-12-20 16:58 CST 完成
+finish3.exit 为 0，16:41 已生成最终报告与七组 PNG、PDF。24,000 终态中 23,991 正常、9 截断，6 次 API 错误已补齐。五组 pooled OOF 800→1800，L1 0.0171→0.0507、L6 −0.0063→0.0097，两项配对增量区间均含零。结果见 results/learning_curve/REPORT.md。pdfunite figure[1-7].pdf learning_curves.pdf 合并矢量图，pdfinfo 核实七页，七张 PNG 通过完整性检查。未启动进一步扩量。
