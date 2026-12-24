@@ -1,0 +1,54 @@
+{
+  "inputs": {
+    "tokenes_r/cache/formal-v6-g0-g2-001/predictions.jsonl": "b27fb1a58a6a610ba85c33ffa70f3b9b0ee6fd69992c0dee0eb77484c9a2ff70",
+    "tokenes_r/cache/v6-judge-14b-003/mapping.jsonl": "71ab79619abf5adbfefddc25ec52f9e544e0b779a38623c7b1c68ace1c6b5a18",
+    "tokenes_r/cache/learning_curve-2000/observed.npz": "730b848ba800cf349d0261c9404da638ac5f9e3c11e253b72a31271191ee1e86",
+    "tokenes_r/cache/learning_curve-2000/features.npz": "7255dc10cea876adbe989ac470fb28763d85ab45558a73d7269f8b2bfa43b901",
+    "tokenes_r/cache/g2-1216/run1/String.npz": "c735e70f89d61ee0b04b516c0953d167b243cb1975d2be068f15660f8d099797",
+    "tokenes_r/cache/g2-1216/features.npz": "f2d3035b82ce82c426e06c249c68c0301a14ff99e40dbd1bb836531bae445511",
+    "tokenes_r/cache/learning_curve-2000/oof.npz": "a80190693cf704bbec43e2f068b851faaa8d5c9171672c06f0368d8568fedb7b",
+    "tokenes_r/results/learning_curve/summary.csv": "ec26dd5ce49a89bdd6be75bbbfad1bdbcdf6815dba7b565a3b21ff9d58864f07"
+  },
+  "python": "3.13.13",
+  "numpy": "2.5.1",
+  "scipy": "1.18.0",
+  "pandas": "3.0.5",
+  "k": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+  ],
+  "beta": 0.5,
+  "bootstrap": 200,
+  "seed": 42,
+  "seeds_checked": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "delta": 0.5,
+  "train_epsilon": [
+    0.0,
+    0.1,
+    0.2
+  ],
+  "eval_epsilon": [
+    0.0,
+    0.1,
+    0.2
+  ],
+  "reference": 0.1,
+  "n": 1800,
+  "folds": 5,
+  "metric": "String Acc",
+  "optimizer": "learning_curve.train.fit scale=1",
+  "features": "frozen BGE-M3 CLS L2",
+  "reader": "14b reader-en-v6 order_id=0"
+}

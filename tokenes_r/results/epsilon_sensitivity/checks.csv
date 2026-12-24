@@ -1,0 +1,5 @@
+model,split,max_score_diff,max_metric_diff
+L1,train,0.0,4.096617267634883e-09
+L1,validation,0.0,2.9322348993332525e-09
+L6 ε=0.1,train,0.0,2.0772601416751968e-09
+L6 ε=0.1,validation,0.0,2.9522633226974904e-09

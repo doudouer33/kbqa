@@ -5,8 +5,8 @@ from scipy.special import softmax
 K = np.array([0, 1, 2, 4, 8, 16, 32, 64])
 
 
-def sufficient(lower):
-    return (lower >= lower.max(axis=-1, keepdims=True) - .1).argmax(axis=-1)
+def sufficient(lower, epsilon=.1):
+    return (lower >= lower.max(axis=-1, keepdims=True) - epsilon).argmax(axis=-1)
 
 
 def group(y, b=False):
@@ -16,20 +16,24 @@ def group(y, b=False):
     return np.concatenate((low, y[:, 3:, 4:8] if b else y[:, 3:, :4]), axis=1)
 
 
-def robust(obs):
+def lower_bound(obs):
     se = obs.std(axis=-1, ddof=1) / 2
     se[..., :3] = 0
-    return sufficient(obs.mean(axis=-1) - .5 * se)
+    return obs.mean(axis=-1) - .5 * se
 
 
-def bootstrap(obs):
+def robust(obs, epsilon=.1):
+    return sufficient(lower_bound(obs), epsilon)
+
+
+def bootstrap(obs, epsilon=.1):
     rng = np.random.default_rng(42)
     result = []
     for batch in np.array_split(obs, 20):
         samples = np.repeat(batch[:, None], 200, axis=1)
         high = samples[:, :, 3:]
         high[:] = np.take_along_axis(high, rng.integers(4, size=high.shape), axis=-1)
-        result.append(np.eye(8)[robust(samples)].mean(axis=1))
+        result.append(np.eye(8)[robust(samples, epsilon)].mean(axis=1))
     return np.concatenate(result)
 
 
