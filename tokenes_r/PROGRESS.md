@@ -58,3 +58,8 @@ finish3.exit 为 0，16:41 已生成最终报告与七组 PNG、PDF。24,000 终
 已核对 main 端点、两批独立 Bootstrap 及 G2 原序缓存，准备 CPU 重训。
 
 已完成。原 DrKnow_base CPU 环境，python -m unittest tokenes_r.tests.test_g2 tokenes_r.tests.test_learning_curve 退出 0（8 项）。按 results/epsilon_sensitivity/REPORT.md 末尾命令运行 run、report 均退出 0，独立重跑 run 的 CSV 和配置 cmp 一致。20 次拟合，原序 8000 条，逐题 lookup.csv 仅本地保留，12000 行唯一，按数据集与折分母均核验，PNG 完整。L6 ε=0 和 0.1 完全相同，原 0.1 分数最大差 0。ε=0.2 零档 83%，原序 32.2%，仍低于闭卷 32.9%。未启动服务。自动审批拒绝向远程 main 推送，未发布。
+
+## 多任务诊断
+已核查 ε 实验取数和有序损失，准备仅用 CPU 运行。
+
+已完成 CPU 五折 × 5 种子 × 2 模型。首次内划分遇到 FRAMES B 类单例，仅分层时合入 FRAMES C，重新在新目录运行。DrKnow_base 下按 results/multitask/REPORT.md 的 run、verify --coverage、report、verify 命令执行（out=tokenes_r/results/multitask），全部退出 0。python -m unittest tokenes_r.tests.test_g2 tokenes_r.tests.test_learning_curve 通过 8 项。主阈值 0.5 检索 1/5000，D 召回 0，原序 32.9% 与闭卷相同。未改旧结果，逐题输出仅本地。自动审批拒绝直接提交 main，未提交或推送。下一条复核命令为 /media/data/conda/dengxin/DrKnow_base/bin/python -m tokenes_r.experiments.multitask.verify tokenes_r/results/multitask 。
