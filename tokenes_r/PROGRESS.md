@@ -65,3 +65,10 @@ finish3.exit 为 0，16:41 已生成最终报告与七组 PNG、PDF。24,000 终
 已完成 CPU 五折 × 5 种子 × 2 模型。首次内划分遇到 FRAMES B 类单例，仅分层时合入 FRAMES C，重新在新目录运行。DrKnow_base 下按 results/multitask/REPORT.md 的 run、verify --coverage、report、verify 命令执行（out=tokenes_r/results/multitask），全部退出 0。python -m unittest tokenes_r.tests.test_g2 tokenes_r.tests.test_learning_curve 通过 8 项。主阈值 0.5 检索 1/5000，D 召回 0，原序 32.9% 与闭卷相同。未改旧结果，逐题输出仅本地。自动审批拒绝直接提交 main，未提交或推送。下一条复核命令为 /media/data/conda/dengxin/DrKnow_base/bin/python -m tokenes_r.experiments.multitask.verify tokenes_r/results/multitask 。
 
 用户要求先上传。实验提交 823ed4d 已推送并核验 origin/main。随后按 results/multitask/NEED_DIAGNOSIS.md 末尾命令完成逐题诊断，退出 0。D 对 A 的可救分数 AUROC .5984，乘积 .5151。原始逐题预测仍仅本地保存。
+
+## 检索敏感性加权
+已检查旧实验、缓存与原损失求和方式。准备在 DrKnow_base 单线程 CPU 下核验基线、梯度与分组，再运行独立加权实验。
+
+测试通过 11 项。初次单线程运行在 E0 逐题分数检查停止，第一折原实现也偏离约 7.47e-5。按 ε 复现设置改为 OMP/MKL 6 线程、OpenBLAS 1 线程，首折偏差回到 4.44e-16，重新跑完整实验，E0 已通过。未放宽容差。首次未完成输出移至本地 cache/sw-single-*。
+
+DrKnow_base 下从仓库根目录执行 python -m tokenes_r.experiments.sensitivity_weighting.run tokenes_r/results/sensitivity_weighting，随后同目录参数依次运行 evaluate、plot、verify，最终退出均为 0。配对分析首次遇到 Arrow 字符串二维索引错误，改为布尔数组后重跑评估，未改变训练。python -m unittest tokenes_r.experiments.sensitivity_weighting.test_model tokenes_r.tests.test_g2 tokenes_r.tests.test_learning_curve 通过 11 项。125 次拟合均收敛，25000 条预测、成本及图表核验通过，主点 E1/E2/E3 原序 30.8/32.7/32.0%，未见可靠同成本提升。详见 results/sensitivity_weighting/REPORT.md。逐题数据仅本地。下一条复核命令为 /media/data/conda/dengxin/DrKnow_base/bin/python -m tokenes_r.experiments.sensitivity_weighting.verify tokenes_r/results/sensitivity_weighting 。
