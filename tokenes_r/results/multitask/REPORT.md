@@ -112,3 +112,5 @@ export MPLCONFIGDIR=$(mktemp -d)
 ```
 
 本地 predictions.csv 每题每种子一行，positive_index 为 1–7，p1 至 p64 为条件概率，模型列为实际 k。每个 seed_fold.npz 保存训练、验证、内部留出索引与模型输出，data.npz 保存对齐的标签及查表数据。逐题文件仅本地保留。图表与 CSV 可由上述命令再生，中文解读为本次运行记录。
+
+[逐题诊断：为什么联合概率的 AUROC 只有 0.5421](NEED_DIAGNOSIS.md)

@@ -63,3 +63,5 @@ finish3.exit 为 0，16:41 已生成最终报告与七组 PNG、PDF。24,000 终
 已核查 ε 实验取数和有序损失，准备仅用 CPU 运行。
 
 已完成 CPU 五折 × 5 种子 × 2 模型。首次内划分遇到 FRAMES B 类单例，仅分层时合入 FRAMES C，重新在新目录运行。DrKnow_base 下按 results/multitask/REPORT.md 的 run、verify --coverage、report、verify 命令执行（out=tokenes_r/results/multitask），全部退出 0。python -m unittest tokenes_r.tests.test_g2 tokenes_r.tests.test_learning_curve 通过 8 项。主阈值 0.5 检索 1/5000，D 召回 0，原序 32.9% 与闭卷相同。未改旧结果，逐题输出仅本地。自动审批拒绝直接提交 main，未提交或推送。下一条复核命令为 /media/data/conda/dengxin/DrKnow_base/bin/python -m tokenes_r.experiments.multitask.verify tokenes_r/results/multitask 。
+
+用户要求先上传。实验提交 823ed4d 已推送并核验 origin/main。随后按 results/multitask/NEED_DIAGNOSIS.md 末尾命令完成逐题诊断，退出 0。D 对 A 的可救分数 AUROC .5984，乘积 .5151。原始逐题预测仍仅本地保存。
