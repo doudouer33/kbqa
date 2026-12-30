@@ -76,3 +76,9 @@ DrKnow_base 下从仓库根目录执行 python -m tokenes_r.experiments.sensitiv
 ## 2026-12-30 · 任务二协议交接
 
 已写入 [TASK2_RESCUE.md](docs/protocol/TASK2_RESCUE.md)，基线为 381ed708。已核对仓库中的历史汇总和读取逻辑，服务器缓存尚未实机核验，P0/P1 未实现、未运行。下一步在服务器仓库根目录按协议第 4 节做只读预检，使用第 6 节提示词执行。先核对两批数据的键与折，再重训新的原序 E0。旧任务二 0.5984 的标签不同。
+
+### 任务二 v1 · 2026-12-30 10:53 UTC
+
+原 main 含无关的本地修改，确认上游仅改任务二三份文档后执行 git fetch origin main 和 git merge --ff-only origin/main，至 faa6873。前后状态摘要和 diff 哈希一致。已读四份开发文档、v2 和任务二协议。无旧任务二断点。新路径 cache/task2_rescue/v1 已确认忽略。本机 CPU、DrKnow_base、G1 的 JDK 和 Anserini，禁用 CUDA 与联网加载。ujson 5.10.0 仅装至 cache/task2_rescue/deps，未改全局环境。测试命令 python -m unittest tokenes_r.tests.test_task2_rescue tokenes_r.tests.test_docs tokenes_r.tests.test_g2 tokenes_r.tests.test_learning_curve 退出 0，共 14 项。首次只读预检 python -m tokenes_r.experiments.task2_rescue.preflight v1 退出 0，34 项输入清单及模型指纹已核，清单 SHA-256 为 5a87e147add242274cd1ed34eb9dd51cc5241dc0498686ef990b283547a05f2c。尚无外折结果。下一步在同环境执行 python -m tokenes_r.experiments.task2_rescue.index_check v1 和分组冒烟审计。
+
+10:55 UTC。index_check v1 退出 0，833 个文件全部按 index.sha256 复核。python -m tokenes_r.experiments.task2_rescue.audit v1 --smoke 退出 0，各集各批前 2 题，原题 440、新题 192 个槽位通过。逐条校验原始 Prompt 正文、顺序与种子，连接标签、历史证据及用量。下一条命令 python -m tokenes_r.experiments.task2_rescue.audit v1，输出仅在 cache/task2_rescue/v1/audit。
