@@ -104,3 +104,15 @@ tmux 会话 task2-rescue-v1 于 11:04:17 UTC 启动，日志在 cache/task2_resc
 再次执行 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 prepare 退出 0。四组单测共 35 项通过，四个 Bash 入口语法通过。运行状态看 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 status。已衔接编码完成后执行同入口的 finish 和 verify。正式 D/S 和全组评估待完成，尚未判断假设。
 
 12:08 UTC。设备与提早拟合实现 f974c4d 已推送核验。GPU 已写 410/489 片。完成 CPU 重叠部分的只读数值抽查。首次临时抽查漏写 shards 子目录，文件定位失败，没有计算或写模型。改正路径后复核全部 32,256 段，逐向量最大绝对偏差的 P95 为 4.32e−7，最大 8.43e−5，2 段超过固定批对照的 1e−5 参考值。33,119 个相关段落位置的问段内积最大绝对差为 9.15e−6。固定 16 段门槛保持，新增全重叠统计明确标为实测。独立校验增加负例子组全部区间和错配分布复算。bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 tests 再次 35 项通过，退出 0。待 GPU 结束后核对正式训练与独立复算的退出记录。
+
+### 任务二 v1 · P0/P1 正式结果与独立复核
+
+核验实现 6d9c1d0 已推送。12:09:16 UTC 本地 4090 编码退出 0，经检查已无计算进程，显存使用 15 MiB、利用率 0%。独立 GPU 目录 489/489 片、124,939 个唯一文本、6 个右截断。编码墙钟 397.839 秒，进程 433.595 秒。至此释放 GPU，余下均用 CPU。设备切换部分成本及偏差见 [P1 报告](results/task2_rescue/v1/P1_REPORT.md)。
+
+12:09:15–12:10:33 UTC 从根目录执行 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 finish，六个步骤均为 0，日志在 cache/task2_rescue/v1/logs/finish-20261230T120915Z-d6sp。每种方法每个种子各 671 道原题闭卷错题，210 正、461 负，合计 19,459 个折外概率，仅留本地。135 个逻辑回归均收敛，另有 10 次参照。核心配置、特征函数和阈值未改变。E4 0.5840，E0 0.5374，主差 +0.0466 [−0.0012, +0.0958]。相对错配均值 +0.0561 [+0.0124, +0.0987]。主差跨零，**未达到两项同时为正的支持条件**。E3−E1 的 +0.0515 [+0.0158, +0.0869] 是未校正的次要发现。
+
+12:10:33–12:12:46 UTC 执行 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 verify，退出 0。35 项测试通过。逐题历史标签、六组特征、145 份模型与参照、独立题级重抽、3,476 个组内题对、2,730 个指标区间、392 个配对区间、300 个错误分组区间均已核对。第 0 折重放 29 个变体，最大概率差 0，混淆矩阵差异 0。15,953 次统计比对最大绝对误差 8.88e−16。43 份汇总与图在临时目录复算后字节一致，核实 9 份 PNG 和 9 份 PDF 的可读性。
+
+12:13:11 UTC 额外执行 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 resume。全部科学结果校验和保持，已完成分片与模型复用，未重新占卡。末段 test_docs 在 P1 报告先于总报告写完时检测到 REPORT.md 链接尚无目标，12:14:52 退出 1。两个报告写完后相同 35 项测试已通过，保留第一次的 recovery-attempt.log。12:15:18 开始再次完整检查断点恢复，记录在 logs/recovery-complete.log。所有原始运行和中止记录均保留。
+
+12:19:10 UTC。v1 resume 全流程 28 个步骤均退出 0。恢复前后 47 项哈希相同，包含全部 44 个非 Markdown 发布文件和本地 OOF、freeze.json、dense.npz。发布前再对照 CSV 抽查 P0 报告 195 项、P1 表格 367 项数值，核验 49 项实现指纹与 Git 对象一致。临时文档数值检查首次无法解析带千位分隔符的整数，清除格式符后通过，未改实验数据。仅提交任务二目录、单测、运行手册、计划进度及脱敏结果。见[总报告](results/task2_rescue/v1/REPORT.md)。本轮 P0/P1 验收完成，主假设证据不足，保留全部结果，在此停止等待审阅。仅复核可从根目录执行 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 verify。

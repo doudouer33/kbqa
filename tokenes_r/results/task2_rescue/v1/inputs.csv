@@ -1,0 +1,35 @@
+access,bytes,path,records,sha256,source
+read-only,1536896118,tokenes_r/cache/formal-v6-g0-g2-001/predictions.jsonl,44000,b27fb1a58a6a610ba85c33ffa70f3b9b0ee6fd69992c0dee0eb77484c9a2ff70,multitask + G2 manifest
+read-only,10458418,tokenes_r/cache/v6-judge-14b-003/mapping.jsonl,44000,71ab79619abf5adbfefddc25ec52f9e544e0b779a38623c7b1c68ace1c6b5a18,multitask + G2 manifest
+read-only,652510,tokenes_r/cache/learning_curve-2000/observed.npz,1000,730b848ba800cf349d0261c9404da638ac5f9e3c11e253b72a31271191ee1e86,multitask
+read-only,4100878,tokenes_r/cache/learning_curve-2000/features.npz,1000,7255dc10cea876adbe989ac470fb28763d85ab45558a73d7269f8b2bfa43b901,multitask
+read-only,953360,tokenes_r/cache/g2-1216/run1/String.npz,1000,c735e70f89d61ee0b04b516c0953d167b243cb1975d2be068f15660f8d099797,multitask
+read-only,4100878,tokenes_r/cache/g2-1216/features.npz,1000,f2d3035b82ce82c426e06c249c68c0301a14ff99e40dbd1bb836531bae445511,multitask + G2 features
+read-only,3578,tokenes_r/cache/formal-v6-g0-g2-001/manifest.json,1,62495c82bd3ed388498be1555b549f61398fffe40c359009dda94bc2f6b75a7a,G2 manifest
+read-only,342540,tokenes_r/cache/formal-v6-g0-g2-001/questions.jsonl,1000,1df34c804cd3236da514e63130ae9880626113c56dfd73792b1be267eb40c9d9,G2 manifest + exclusion + sample + BM25
+read-only,956,tokenes_r/cache/formal-v6-g0-g2-001/summary.json,1,15cc9f0cd743bee51bdf6f05d4992d9232d227b7aad55ac942b332970c87f38e,G2 manifest
+read-only,52134798,tokenes_r/cache/g1-tfds-20230601.en-001/bm25/retrieval.jsonl,1000,654a37979e93edf804e7b73ee52ddc2aa03e3f900f00b5ed9e9223e6b86c7185,G2 manifest + G1 artifacts
+read-only,295630,tokenes_r/cache/learning_curve-2000/questions.jsonl,1000,38ad11fd32306a81034265ec3264b8087c22e76dac9a06d2de3ef96971eec702,added reader + sample + BM25
+read-only,27663,tokenes_r/cache/learning_curve-2000/samples.json,1,2e3e864cbedab6b43b88cd7f642d98d610e544b50afb0659f8a1576a7348c0b9,added reader
+read-only,854,tokenes_r/cache/learning_curve-2000/bm25/manifest.json,1,c2c684eec7e9c894d5a6ab450fe71d718347bde2001604b0eb797e6e86f9e436,added reader
+read-only,52189532,tokenes_r/cache/learning_curve-2000/bm25/retrieval.jsonl,1000,f4115a4f96a9d812c01960f624571722e99747c72f8d5393f13be6c097e36977,added reader
+read-only,25534,tokenes_r/cache/g1-tfds-20230601.en-001/samples.json,1,56ed59265b9ccca900ebf4d219434066dfa45b0693d78b20837caa1e97b65231,G1 artifacts
+read-only,342540,tokenes_r/cache/g1-tfds-20230601.en-001/questions.jsonl,1000,1df34c804cd3236da514e63130ae9880626113c56dfd73792b1be267eb40c9d9,G1 artifacts
+read-only,3023,tokenes_r/cache/g1-tfds-20230601.en-001/coverage_gate.json,1,5784ce68a6ee5a537b945e96fcacfeaa145f4f942283f59e292d788601e9f4ab,G1 artifacts
+read-only,538,tokenes_r/cache/g1-tfds-20230601.en-001/article_coverage_manifest.json,1,f8cb874e2806b7f672e9c7c2859bac6aebaf673ffd645111277d4e09cf6d1f50,G1 artifacts
+read-only,291195,tokenes_r/cache/g1-tfds-20230601.en-001/article_coverage.jsonl,1435,15a17c9008ac233183f8beedf9c34ed171663a6e89452ce560d8e4e1e5e6485d,G1 artifacts
+read-only,893,tokenes_r/cache/g1-tfds-20230601.en-001/bm25/manifest.json,1,60ce279beb0944b8d10880c1afb30dff5d530d11680d5b43903fec7b9d2a2169,G1 artifacts
+read-only,411,tokenes_r/cache/g1-tfds-20230601.en-001/bm25/summary.json,1,f4f127f35162db1a809db88d30c132717ec41540840b5b7d44ceaaf9a4a56409,G1 artifacts
+read-only,29353,tokenes_r/cache/g1-tfds-20230601.en-001/summary.json,1,757dea5c2085721f1b697ba904a9fdfa3f8fbac335df8dfb0f8b1e0444bdce68,G1 artifacts
+read-only,1323980,tokenes_r/cache/g1-tfds-20230601.en-001/per_question_coverage.jsonl,1000,fb7ea54c13b4cd12469674957bb781b0f94e3b77edfd783e9455c960a83a4e2f,G1 artifacts
+read-only,775133096,tokenes_r/cache/learning_curve-2000/reader/predictions.jsonl,24000,3940113d028de9317f471f44ebbe403e06b397fec83984676940f0673907e5d7,reader export
+read-only,1992,tokenes_r/cache/g2-1216/run1/manifest.json,1,47fb5217a435e98d98a8ee09fab6bbbad91eac084ccea133607119c92a87bfec,local identity
+read-only,1720,tokenes_r/results/multitask/config.json,1,b15f104b0c47c47f1bb3e4113515554077623f7a8d4cd6443042bb600b3225b2,local identity
+read-only,2011,tokenes_r/cache/g1-tfds-20230601.en-001/artifacts.sha256,1,638e61104e6cb4d4a9533b46c004915e55fb0350424f6ecb2c2b3fa3334f44d7,local identity
+read-only,3021,tokenes_r/cache/learning_curve-2000/reader/manifest.json,1,656aefc69ca68126ee7714c572b00e37c6fe8349d9a07279d6df608666e64fa9,local identity
+read-only,195,tokenes_r/cache/learning_curve-2000/reader/summary.json,1,0c21ac3a415e7aa54125a226eec77a75fa951f17ba2e4faad19487c72c80d884,local identity
+read-only,476982,tokenes_r/cache/learning_curve-2000/labels.npz,1000,cdf85536caa9773ef6f4ecc25f8668f4462a9c9941300d4168a1ec35bcaa5532,local identity
+read-only,1570574336,tokenes_r/cache/formal-v6-g0-g2-001/run.sqlite3,44000,da15eb2d425d2a1aeb7803e2c597d27311ce31e3e2da0e864de33c3a7f1ed5de,local identity
+read-only,793858048,tokenes_r/cache/learning_curve-2000/reader/run.sqlite3,24006,6c354f11bf431ac571571e4906ceccb3126514c4c83e9c08df83bd06e6483572,local identity
+read-only,2455,tokenes_r/cache/formal-v6-g0-g2-001/input_profile.json,1,2d30cbd2018afc5af9fb3a109f90769f844b323d0f63e0ee1d668286e21f0641,local identity
+read-only,874,tokenes_r/cache/learning_curve-2000/reader/input_profile.json,1,1af2020d3b0f63fd3713fc76228dade2c756b1e8091b4f8f0175d9beaf1223cb,local identity

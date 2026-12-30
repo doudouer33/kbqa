@@ -1,6 +1,6 @@
 # 任务二 P0 / P1 离线复现
 
-[冻结协议](../protocol/TASK2_RESCUE.md) · [执行脚本](../../experiments/task2_rescue/reproduce.sh) · [P0 中文报告](../../results/task2_rescue/v1/P0_REPORT.md)
+[冻结协议](../protocol/TASK2_RESCUE.md) · [执行脚本](../../experiments/task2_rescue/reproduce.sh) · [总报告](../../results/task2_rescue/v1/REPORT.md) · [P0 中文报告](../../results/task2_rescue/v1/P0_REPORT.md) · [P1 中文报告](../../results/task2_rescue/v1/P1_REPORT.md)
 
 ## 前提与隔离
 
@@ -69,7 +69,7 @@ bash "$runner" "$run" verify
 
 每次入口使用唯一日志目录，steps.tsv 记录起止 UTC、退出码和命令。进程失联时先查 status 和日志，确认没有活动控制器后再恢复。只复用相同输入、实现、配置及内容校验匹配的分片。变化、损坏或不可恢复时保留故障目录，使用新 run_id。默认每个 CPU 插槽 9 个物理核，最多两个低优先级进程，其他数值计算默认单线程。可设 `DOC_THREADS` 适配可用物理核数，在新目录重新验证固定输入偏差。计时、RSS 与机器负载有关。
 
-v1 的定时与调度细节如下。两路 CPU 主进程启动后，用 `bash tokenes_r/experiments/task2_rescue/assist_cpu.sh v1 154 20 "$SPARE_PHYSICAL_CORES"` 调用了另外两个空闲的物理核。每进程单线程，从第 154 和 155 片起各隔 20 片。它们只在本次由 CPU 过渡的过程中使用，新运行不需要该步骤。设备切换后，四个 CPU 进程按身份和文件锁确认后停止，两个控制器均退出 143。写完的 CPU 分片保留。若 CUDA 分片已存在而任务未完成，恢复须有授权并通过相同硬件、驱动与哈希检查，入口不会自动退回 CPU 混算。
+v1 的运行调度如下。两路 CPU 主进程启动后，用 `bash tokenes_r/experiments/task2_rescue/assist_cpu.sh v1 154 20 "$SPARE_PHYSICAL_CORES"` 调用了另外两个空闲的物理核。每进程单线程，从第 154 和 155 片起各隔 20 片。它们只在本次由 CPU 过渡的过程中使用，新运行不需要该步骤。设备切换后，四个 CPU 进程按身份和文件锁确认后停止，两个控制器均退出 143。写完的 CPU 分片保留。若 CUDA 分片已存在而任务未完成，恢复须有授权并通过相同硬件、驱动与哈希检查，入口不会自动退回 CPU 混算。
 
 prepare 在训练冒烟后提前拟合 E0、E1、E2、E1-65、常数与身份参照，计算预注册的组内指标并保存到本地 early。finish 用硬链接登记相同的模型数值文件，保留原训练依赖并补充完整特征清单，再拟合余下方法。复核程序核对每个文件、点估计和区间。这两步之间没有选参。所有计算只依赖题内冻结输入及相应训练分区。
 

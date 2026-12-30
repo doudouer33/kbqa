@@ -1,0 +1,227 @@
+{
+  "cpu": "Intel(R) Xeon(R) Silver 4210R CPU @ 2.40GHz",
+  "documents": {
+    "actual_device": "NVIDIA GeForce RTX 4090",
+    "count": 124939,
+    "cpu_partial": {
+      "batches": {
+        "p50_ms": 3599.308314966038,
+        "p95_ms": 4130.188044742681,
+        "samples": 2016,
+        "seconds": 7951.413858521497
+      },
+      "docs": 32256,
+      "end": "2026-12-30T12:02:43.564+00:00",
+      "max_abs": 8.429121226072311e-05,
+      "peak_mib": 3039.55,
+      "start": "2026-12-30T11:04:32.297+00:00",
+      "threads": [
+        1,
+        9
+      ],
+      "workers": 4
+    },
+    "cuda_validation": {
+      "batch": 16,
+      "batch_s": 0.0838800158817321,
+      "cpu_max_abs": 4.544854164123535e-07,
+      "end": "2026-12-30T12:02:37.287+00:00",
+      "peak_mib": 3179.43,
+      "repeat_max_abs": 0.0,
+      "signature": "e476f8e0fb44ac19a21948975a9ac69cf2d4ebd65d783c9969ba1c33806c426e",
+      "start": "2026-12-30T12:02:06.360+00:00"
+    },
+    "execution_addendum": {
+      "git": "f12aefa7e8423ef40226e3dcb9b36812bfe768bf",
+      "spec": {
+        "batch_size": 16,
+        "cpu_reference": "f4412392aeb277011927aac398370576af4ca28d83a321fa798ef8b3935c172b",
+        "cuda": "11.8",
+        "deterministic": true,
+        "device": "NVIDIA GeForce RTX 4090",
+        "driver": "580.159.03",
+        "dtype": "float32",
+        "frozen": "811fd401fae4a8b14ebc41c8b8c50a438c7e788938f6bb6571c88846d21084f9",
+        "full_corpus": true,
+        "implementation": {
+          "accelerate.py": "f021efc39cd9f3d07e70eb6a540ccc8d0ef8b71b9ee9062d5f7027d6d252e177",
+          "common.py": "851888b8b5a040fb73b657780bd07ab17230741b264f7f08188937fe41208bb1",
+          "config.py": "5e6d8d1341d32db67e4d288f310bafa33f7da8341628d92245c4afc4d42d61a9",
+          "encode.py": "e25ee3fbcaa4b146f0b4e4b9c17c5c40b7b7811d37cfdbe82d0dc4cbf8e7a80c",
+          "features.py": "46eedb3db873cacd9a008b42eef00fc68af99ea36c1fc7175ba449228532450b"
+        },
+        "max_error": 1e-05,
+        "parent": "d36cef7254b15e165a5af0690282197ebe110fa47897a2f0b49a73b6d593c820",
+        "plan": "b0e3129710c694e36c14b50f4a9c6aea852fd55b17ee3cb742984726e6f85bea",
+        "shard_size": 256,
+        "tf32": false,
+        "torch": "2.7.1+cu118"
+      },
+      "start": "2026-12-30T12:02:06.352+00:00"
+    },
+    "execution_sha256": "e476f8e0fb44ac19a21948975a9ac69cf2d4ebd65d783c9969ba1c33806c426e",
+    "max_abs": 1.6335397958755493e-06,
+    "max_before": 1065,
+    "query_max_abs": [
+      2.7939677238464355e-07,
+      0.0
+    ],
+    "repeat_max_abs": 0.0,
+    "shards": 489,
+    "signature": "d36cef7254b15e165a5af0690282197ebe110fa47897a2f0b49a73b6d593c820",
+    "threads": [
+      1
+    ],
+    "tokens": 19478007,
+    "trunc_positions": 6,
+    "trunc_unique": 6,
+    "workers": 1
+  },
+  "encoder": {
+    "config.json": "26159e7ad065073448460117eb24b7a4572f6f4e78eadff65dc0a11c052449fa",
+    "config_sentence_transformers.json": "1eef72430e7194a1e59680e635aed81ffa083f05668dbc5bb1c56c04c0999c38",
+    "modules.json": "84e40c8e006c9b1d6c122e02cba9b02458120b5fb0c87b746c41e0207cf642cf",
+    "pytorch_model.bin": "b5e0ce3470abf5ef3831aa1bd5553b486803e83251590ab7ff35a117cf6aad38",
+    "sentence_bert_config.json": "eb9b44b13c0f52a3b3685c3b1cbdea1ba8b04bea123b98f61610048940776eb1",
+    "sentencepiece.bpe.model": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
+    "special_tokens_map.json": "8c785abebea9ae3257b61681b4e6fd8365ceafde980c21970d001e834cf10835",
+    "tokenizer.json": "21106b6d7dab2952c1d496fb21d5dc9db75c28ed361a05f5020bbba27810dd08",
+    "tokenizer_config.json": "a62b2b6784f990259fddef5f16388693a8043be4f69179e6a5257eeb3f9abac4"
+  },
+  "frozen": "811fd401fae4a8b14ebc41c8b8c50a438c7e788938f6bb6571c88846d21084f9",
+  "index": {
+    "analyzer": "io.anserini.analysis.DefaultEnglishAnalyzer",
+    "cache_hits": 14871,
+    "calls": 5416,
+    "corpus": "tfds-data/wikipedia/20230601.en/1.0.0",
+    "documents": 35999505,
+    "empty": 0,
+    "examples": [
+      [
+        "world",
+        2526661
+      ],
+      [
+        "first",
+        5634710
+      ],
+      [
+        "film",
+        1842734
+      ],
+      [
+        "year",
+        4781256
+      ],
+      [
+        "name",
+        2859249
+      ],
+      [
+        "book",
+        1308105
+      ],
+      [
+        "music",
+        1607010
+      ]
+    ],
+    "field": "contents",
+    "identity": "0fa4b2f7cafe0293faaec8ff3c6f66d8c0bc347c72e91c360bf2700f19614f1b",
+    "indexed": 35999201,
+    "jar": "69270ba4d160826953347411ce5d7e205ce363766a9cc72ac9da3b945341af83",
+    "lucene": "9.9.1",
+    "manifest": "0ac61d605e0731aabb1b4df27663394a1b2295c719416c6653c4fb0598ef297d",
+    "n": 35999505,
+    "pyserini": "1.2.0",
+    "term_reads": 20287
+  },
+  "no_new_retrieval": true,
+  "no_reader_or_judge": true,
+  "preflight": "5a87e147add242274cd1ed34eb9dd51cc5241dc0498686ef990b283547a05f2c",
+  "stages": {
+    "audit/complete": {
+      "end": "2026-12-30T10:56:45.786+00:00",
+      "sha256": "7282fc10643ab0fa83059fa53fd7360098c4245799acab24c930a47a626c7beb",
+      "start": "2026-12-30T10:55:45.282+00:00"
+    },
+    "bge/complete": {
+      "end": "2026-12-30T12:09:15.131+00:00",
+      "sha256": "195a51ec03a0698fa0a637b7aa7db832ff16242997ac071e93fa5c8018857534",
+      "start": "2026-12-30T12:02:37.292+00:00"
+    },
+    "bge/plan": {
+      "end": "2026-12-30T11:03:26.673+00:00",
+      "sha256": "b0e3129710c694e36c14b50f4a9c6aea852fd55b17ee3cb742984726e6f85bea",
+      "start": "2026-12-30T11:02:00.556+00:00"
+    },
+    "bge/smoke": {
+      "end": "2026-12-30T11:04:04.368+00:00",
+      "sha256": "c192d2bff3bd2d83cf228431f32f812d6af9eab5af21d6eaf631025942122ffa",
+      "start": "2026-12-30T11:03:30.929+00:00"
+    },
+    "early/complete": {
+      "end": "2026-12-30T11:47:50.286+00:00",
+      "methods": [
+        "E0",
+        "E1",
+        "E2",
+        "E1-65",
+        "constant",
+        "identity"
+      ],
+      "sha256": "c2a7a11f70467bb2f22bd11cf062ea5b1574b86c1ca7995a1af5e4cab9f6e2ae",
+      "start": "2026-12-30T11:47:45.662+00:00"
+    },
+    "evaluation/complete": {
+      "end": "2026-12-30T12:10:21.488+00:00",
+      "sha256": "e061bc5334e14e64a8dbb61fdc58a03fd432e8d027209d5e6bccdbdacca4c225",
+      "start": "2026-12-30T12:10:09.234+00:00"
+    },
+    "features/basic": {
+      "end": "2026-12-30T10:57:09.326+00:00",
+      "sha256": "a66de1127db607759dedf166b5344f3b7cf32663abcecae42df5e03fe3940cf5",
+      "start": "2026-12-30T10:57:06.914+00:00"
+    },
+    "features/corpus": {
+      "end": "2026-12-30T10:59:41.866+00:00",
+      "sha256": "42bd14765a41a67f7038b8a5239927daccc171768a70bc6efefbcab95e6aed36",
+      "start": "2026-12-30T10:59:34.118+00:00"
+    },
+    "features/dense": {
+      "end": "2026-12-30T12:09:35.091+00:00",
+      "sha256": "793f6a8fa95691f68da3906c3c8c7520d3e521799b97fbe27bd5b2b1b34f0728",
+      "start": "2026-12-30T12:09:15.586+00:00"
+    },
+    "fit/complete": {
+      "end": "2026-12-30T12:10:07.698+00:00",
+      "sha256": "f232163f441d34c30c9d5e33b269eb4ddfee01ad9b4dfa6d656b249f5066746e",
+      "start": "2026-12-30T12:09:38.691+00:00"
+    },
+    "index_check": {
+      "end": "2026-12-30T10:54:28.399+00:00",
+      "sha256": "1e0a403c60f602a025d1742d907afd8730b22ace8cfe5c30ed2e7082c7308528",
+      "start": "2026-12-30T10:53:19.074+00:00"
+    },
+    "p0": {
+      "end": "2026-12-30T11:05:13.651+00:00",
+      "sha256": "ff417d7cd4beb4910d725004594e8b0b1abd791c8fb086444f546d9ffaa12b03",
+      "start": "2026-12-30T11:05:03.611+00:00"
+    },
+    "preflight": {
+      "end": "2026-12-30T10:52:48.296+00:00",
+      "sha256": "5a87e147add242274cd1ed34eb9dd51cc5241dc0498686ef990b283547a05f2c",
+      "start": "2026-12-30T10:52:20.064+00:00"
+    },
+    "smoke_audit/complete": {
+      "end": "2026-12-30T10:55:37.940+00:00",
+      "sha256": "7e7d6b88c0cbde02df7cfbdc18209d59e4c4a5ee218b6c4924f9a7ac21e69f77",
+      "start": "2026-12-30T10:55:03.767+00:00"
+    },
+    "smoke_fit/complete": {
+      "end": "2026-12-30T11:01:59.865+00:00",
+      "sha256": "b50c56cb26ba54eb591082228c08d26619b782298c9bb709cb59c8be9861f3f9",
+      "start": "2026-12-30T11:01:59.087+00:00"
+    }
+  }
+}

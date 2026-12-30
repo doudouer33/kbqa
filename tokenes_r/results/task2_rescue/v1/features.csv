@@ -1,0 +1,7 @@
+block,dimension,source,dense_start,dense_end,groups
+Q,1024,cached question CLS,cls_0,cls_1023,E0 E1 E2 E3 E4 E1-65 E4+C
+R65,65,legacy BM25 scores,bm25_1,entropy_nats,E1-65
+R,149,BM25 scores,bm25_1,score_slope_k64,E1 E2 E3 E4 E4+C
+C,6,Lucene contents df,unique_terms,idf_max,E2 E4+C
+D,42,question-passage cosine,max_k1,first_minus_max_k64,E3 E4 E4+C
+S,56,lexical and inter-passage structure,title_cov_k1,bridge_ratio_k64,E4 E4+C
