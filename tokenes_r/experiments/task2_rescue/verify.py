@@ -143,13 +143,33 @@ def verify(work, out):
             prior = run["cpu_partial"]
             check_files(root, prior["files"])
             count, error = 0, 0.
+            differences = np.zeros((plan["count"], 1024), dtype=np.float32)
+            seen = np.zeros(plan["count"], dtype=bool)
+            per_vector, cosine_error = [], 0.
             for name in prior["files"]:
                 with np.load(root/name) as a, np.load(root/"cuda"/name) as b:
                     require(np.array_equal(a["ix"], b["ix"]), "cross-device control alignment")
                     count += len(a["ix"])
-                    error = max(error, float(np.max(np.abs(a["vectors"]-b["vectors"]))))
+                    ix = a["ix"]
+                    require(not seen[ix].any(), "duplicate CPU control")
+                    seen[ix] = True
+                    x, y = [v["vectors"].astype(np.float64) for v in (a, b)]
+                    differences[ix] = x-y
+                    per_vector.extend(abs(x-y).max(axis=1))
+                    error = max(error, float(np.max(abs(x-y))))
+                    similarity = (x*y).sum(1)/(np.linalg.norm(x, axis=1)*np.linalg.norm(y, axis=1))
+                    cosine_error = max(cosine_error, float(np.max(1-similarity)))
             require(count == prior["docs"] and error == prior["max_abs"], "cross-device error")
-            checks.update(cpu_control_docs=count, cpu_control_max_abs=error)
+            with np.load(work/"features/basic.npz") as basic:
+                lookup, q = basic["docs"], basic["Q"].astype(float)
+            score_error = max(float(np.max(abs(differences[i].astype(float) @ query)))
+                              for i, query in zip(lookup, q, strict=True))
+            # Descriptive only. The prospective tolerance applies to the fixed batch.
+            checks.update(cpu_control_docs=count, cpu_control_max_abs=error,
+                          cpu_control_p95_abs=np.percentile(per_vector, 95),
+                          cpu_control_over_1e_minus_5_count=int((np.array(per_vector) > 1e-5).sum()),
+                          cpu_control_max_cosine_distance=cosine_error,
+                          cpu_control_positions=int(seen[lookup].sum()), cpu_control_max_score_error=score_error)
     checks.update(verify_design.verify_features(work))
     checks.update(verify_design.verify_models(work))
     checks.update(verify_metrics.verify_all(work, out))
@@ -158,7 +178,9 @@ def verify(work, out):
     png, pdf = publication_files(out)
     require(png == pdf == 9, "figure count")
     checks.update(png=png, pdf=pdf)
-    table(out/"checks.csv", (dict(check=name, value=result, status="PASS") for name, result in checks.items()))
+    table(out/"checks.csv", (dict(check=name, value=result,
+                                  status="MEASURED" if name.startswith("cpu_control_") else "PASS")
+                             for name, result in checks.items()))
     print("PASS", checks)
 
 

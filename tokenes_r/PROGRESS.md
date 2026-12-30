@@ -102,3 +102,5 @@ tmux 会话 task2-rescue-v1 于 11:04:17 UTC 启动，日志在 cache/task2_resc
 12:00 UTC 用户单独授权本地空闲 RTX 4090。唯一该型号卡在检查时连续 0% 利用率、15 MiB、无计算进程。仅将其用于本地冻结 BGE-M3 的 FP32 文档推理。12:02:02 UTC 从根目录执行 TASK2_AUTHORIZED_GPU="$APPROVED_CARD" bash tokenes_r/experiments/task2_rescue/encode_gpu.sh v1，CUDA 11.8 停用 TF32，独立设备清单 SHA-256 e476f8e0fb44ac19a21948975a9ac69cf2d4ebd65d783c9969ba1c33806c426e。固定 16 段重复最大绝对差 0，与 CPU 比较为 4.545e−7。验证后按身份与锁停止本任务四个 CPU 编码进程，两个控制器退出 143。保留已完成的 126 片、32,256 段用于交叉复核。独立 GPU 运行每个唯一文本一次，不混用两套分片，未改原训练前清单或历史产物。新日志在 cache/task2_rescue/v1/logs/cuda-20261230T120202Z-PpJ7。
 
 再次执行 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 prepare 退出 0。四组单测共 35 项通过，四个 Bash 入口语法通过。运行状态看 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 status。已衔接编码完成后执行同入口的 finish 和 verify。正式 D/S 和全组评估待完成，尚未判断假设。
+
+12:08 UTC。设备与提早拟合实现 f974c4d 已推送核验。GPU 已写 410/489 片。完成 CPU 重叠部分的只读数值抽查。首次临时抽查漏写 shards 子目录，文件定位失败，没有计算或写模型。改正路径后复核全部 32,256 段，逐向量最大绝对偏差的 P95 为 4.32e−7，最大 8.43e−5，2 段超过固定批对照的 1e−5 参考值。33,119 个相关段落位置的问段内积最大绝对差为 9.15e−6。固定 16 段门槛保持，新增全重叠统计明确标为实测。独立校验增加负例子组全部区间和错配分布复算。bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 tests 再次 35 项通过，退出 0。待 GPU 结束后核对正式训练与独立复算的退出记录。

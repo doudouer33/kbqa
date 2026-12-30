@@ -183,18 +183,48 @@ def verify_all(work, out):
                 recompute_intervals(delta, diffs[path], str(path), errors)
     same_keys(comparisons, diffs, "paired contrasts")
     negatives = unique(read_csv(out/"negative_groups.csv"), lambda r: (r["group"], r["method"], r["metric"]))
-    for name, mask in (("reorder_only", (y == 0) & (a == 1)), ("A_never", a == 0)):
+    reviewed = []
+    for name, mask in (("reorder_only", (y == 0) & (a == 1)), ("A_never", a == 0), ("Z_positive", y == 1)):
         ix = mask | (y == 1)
-        sub, _ = explicit_pairs(ds, fold, y, pred, counts[:1], ix)
+        negative = name != "Z_positive"
+        if negative:
+            sub, _ = explicit_pairs(ds, fold, y, pred, counts, ix)
+        data, total = {}, counts[:, mask].sum(axis=1)
         for i, (method, p) in enumerate(pred.items()):
-            measures = dict(mean_score=p[mask].mean(), fpr=(p[mask] >= THRESHOLD).mean(),
-                            auroc_vs_Z=roc_auc_score(y[ix], p[ix]), within_vs_Z=sub["all"][0, i])
-            for metric, value in measures.items():
-                errors.append(check_close(value, negatives[name, method, metric]["value"], metric))
+            with np.errstate(invalid="ignore"):
+                values = {"mean_score": (p[mask]*counts[:, mask]).sum(1)/total,
+                          "fpr" if negative else "positive_decision_rate":
+                          counts[:, mask & (p >= THRESHOLD)].sum(1)/total}
+                if negative:
+                    values.update(auroc_vs_Z=recompute_draws(y[ix], p[ix], counts[:, ix])["auroc"],
+                                  within_vs_Z=sub["all"][:, i])
+                    errors.append(check_close(roc_auc_score(y[ix], p[ix]), values["auroc_vs_Z"][0], name))
+            data[method] = values
+        data["shuffle_mean"] = {k: np.mean([data[f"E4-shuffle-{s}"][k] for s in SEEDS], axis=0)
+                                for k in data["E4"]}
+        for method, values in data.items():
+            for metric, samples in values.items():
+                keypath = name, method, metric
+                reviewed.append(keypath)
+                row = negatives[keypath]
+                require(int(row["n"]) == mask.sum(), "negative group size")
+                recompute_intervals(samples, row, str(keypath), errors)
+    same_keys(reviewed, negatives, "subgroup intervals")
+    spread = read_csv(out/"shuffle_summary.csv")
+    for row in spread:
+        d, metric = row["dataset"], row["metric"]
+        v = np.array([float(points[d, f"E4-shuffle-{s}"][metric]) for s in SEEDS])
+        require(int(row["seeds"]) == len(v), "seed count")
+        summary = dict(mean=sum(v)/len(v), sd=np.sqrt(sum((v-v.mean())**2)/(len(v)-1)),
+                       minimum=min(v), maximum=max(v), median=np.median(v),
+                       p05=np.quantile(v, .05), p95=np.quantile(v, .95))
+        for k, value in summary.items():
+            errors.append(check_close(value, row[k], f"seed distribution/{k}"))
     print("Independent metrics+intervals", len(ci), "paired", len(diffs),
           "checks", len(errors), "max error", max(errors))
     return dict(OOF_methods=len(pred), bootstrap_draws=len(counts)-1, pairs=pairs["all"][0],
-                metric_intervals=len(ci), paired_intervals=len(diffs), value_checks=len(errors),
+                metric_intervals=len(ci), paired_intervals=len(diffs), subgroup_intervals=len(reviewed),
+                shuffle_distributions=len(spread), value_checks=len(errors),
                 max_metric_error=max(errors))
 
 
