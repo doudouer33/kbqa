@@ -88,3 +88,9 @@ DrKnow_base 下从仓库根目录执行 python -m tokenes_r.experiments.sensitiv
 11:04 UTC。训练前实现 96a7c6a 已推送并核验。只读 freeze.json 的 SHA-256 为 811fd401fae4a8b14ebc41c8b8c50a438c7e788938f6bb6571c88846d21084f9。train v1 --smoke、encode v1 prepare、encode v1 smoke 均退出 0。折 0 条件训练/外折为 1145/140，E0 和 E1 收敛。分词 19,478,007 个 token，6 份文本右截断。文档批重复最大偏差 0，旧/新题各前 16 个 CLS 最大绝对差为 2.794e−7/0。下一步 bash tokenes_r/experiments/task2_rescue/encode_cpu.sh v1，低优先级、每插槽 9 个物理核，按 256 段原子保存，共 489 片。查 cache/task2_rescue/v1/logs/encode-*/ 下的日志与退出文件，恢复时复用同命令验签。
 
 11:11 UTC。P0 已完成并独立复核，见 [P0 报告](results/task2_rescue/v1/P0_REPORT.md)。以 python -m tokenes_r.experiments.task2_rescue 为模块前缀，依次运行 p0 v1、p0_pairs v1、plots v1、verify_p0 v1，最终均退出 0。首次独立复核退出 1，旧 transition.csv 的表头为 B,A,B,C,D，按列名读取时覆盖首列。改用校验后的显式轴位置复核，未改原文件与冻结配置，失败留在 cache/task2_rescue/v1/logs/verify_p0.1.log。复算 68,000 条、2,000 题和历史多张汇总一致，九张主表再次生成逐字节相同。26 项测试通过，十张公开 CSV 无逐题字段，三套 PNG/PDF 已检查。两个低优先级 CPU 进程正在独立编码，进度看 cache/task2_rescue/v1/logs/encode-*/ 的 0.log 和 1.log。尚未正式运行全组 P1 或判断主假设。
+
+### 任务二 v1 · 11:24 UTC 编码中
+
+P0 提交 0042703 已推送核验。新增 [复现入口说明](docs/runbooks/TASK2_RESCUE.md)。从根目录执行 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1，末尾分别接 tests、preflight、p0、prepare、status，各阶段已验证退出 0。首次 prepare 在封装命令误用 features.roots 处退出 1，保留原日志。改成 common.roots 后完整通过，没有改动冻结模块。复核 2,000 行源特征，Q、R65、R、C 的最大绝对误差分别为 0、1.78e−15、2.49e−14、3.55e−15。33 个测试通过。P1 主程序、复算、图表与成本代码已就绪，正式拟合和最终产物仍待编码结束后验证。
+
+tmux 会话 task2-rescue-v1 于 11:04:17 UTC 启动，日志在 cache/task2_rescue/v1/logs/encode-20261230T110417Z-eFoW。11:24 已验证 45/489 个分片，11,520/124,939 份唯一文本。无服务或 GPU 操作。下一条命令为 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 status。进程完成后检查控制器退出码为 0，再执行同入口 finish 和 verify；如中断且控制器无活动，先用 encode 恢复。不得根据外折结果改动冻结配置。

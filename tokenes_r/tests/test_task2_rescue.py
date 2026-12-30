@@ -223,3 +223,111 @@ class Evidence(unittest.TestCase):
         self.assertTrue(np.isnan(a[1]))
         np.testing.assert_array_equal(both, [True, False])
         np.testing.assert_array_equal(flip, [True, False])
+
+
+class IndependentStatistics(unittest.TestCase):
+    def test_seeded_draws_and_pair_enumeration(self):
+        from tokenes_r.experiments.task2_rescue import verify_metrics as verify
+        from tokenes_r.experiments.task2_rescue import stats
+        ds = np.repeat(common.DATASETS, 16)
+        folds = np.tile(np.repeat([0, 1], 8), 5)
+        y = np.tile([0, 0, 1, 0, 1, 1, 1, 1], 10)
+        p = np.random.default_rng(41).integers(0, 6, len(ds))/5
+        w = stats.weights(ds, folds, y)
+        counts = verify.draw_counts(ds, folds, y)
+        np.testing.assert_array_equal(counts, w)
+        pred = {"test": p, "tied": np.full(len(p), .5)}
+        auc, pairs = verify.explicit_pairs(ds, folds, y, pred, counts)
+        for i, scores in enumerate(pred.values()):
+            main = stats.metrics(y, scores, ds, folds, w)
+            secondary = verify.recompute_draws(y, scores, counts)
+            for k in secondary:
+                np.testing.assert_allclose(main[k], secondary[k], atol=1e-14)
+            np.testing.assert_allclose(main["within"], auc["all"][:, i])
+            np.testing.assert_array_equal(pairs["all"], 150)
+            for name, v in verify.sklearn_points(y, scores).items():
+                self.assertAlmostEqual(main[name][0], v)
+
+    def test_calibration_ties(self):
+        from tokenes_r.experiments.task2_rescue.evaluate import calibration
+        y = np.array([0]*11+[1]*10)
+        result = list(calibration(y, np.ones(21)*.6))
+        self.assertEqual([r["n"] for r in result], [3]+[2]*9)
+        self.assertEqual([r["observed"] for r in result], [0.]*5+[1.]*5)
+
+    def test_shuffle_metric_mean(self):
+        from tokenes_r.experiments.task2_rescue import stats
+        ds = np.repeat(common.DATASETS, 4)
+        fold = np.zeros(len(ds))
+        y = np.tile([0, 1, 0, 1], 5)
+        w = stats.weights(ds, fold, y, reps=12)
+        preds = {method: y*.75 for method in config.GROUPS}
+        preds.update({s: np.ones(len(ds))*.25 for s in config.REFERENCES})
+        for s in common.SEEDS:
+            preds[f"E4-shuffle-{s}"] = y*.4 if s < 52 else 1.-y
+        calc, paired = stats.bootstrap(y, preds, ds, fold, w)
+        np.testing.assert_allclose(calc["shuffle_mean"]["all"]["within"], .5)
+        self.assertEqual(sum(r["primary"] for r in paired), 1)
+        diff = next(r for r in paired if r["right"] == "shuffle_mean" and
+                    r["metric"] == "within" and r["dataset"] == "all")
+        self.assertAlmostEqual(diff["low"], .5)
+
+
+class IndependentDesign(unittest.TestCase):
+    def test_dense_all_prefixes(self):
+        from tokenes_r.experiments.task2_rescue import features, verify_design
+        rng = np.random.default_rng(801)
+        h = rng.normal(size=(64, 32))
+        h /= np.linalg.norm(h, axis=1)[:, None]
+        q = rng.normal(size=32)
+        q /= np.linalg.norm(q)
+        hits = [dict(title="Evergreen alpha" if i % 2 else "Laurel",
+                     text=("beta Evergreen" if i % 3 else "other") + (" 5" if i % 7 else ""),
+                     article_id=str(i % 9), score=100.-i) for i in range(64)]
+        text, docs = features.project({"question": "The alpha beta 5"}, {"hits": hits})
+        a, b = verify_design.independent_dense(text, hits, h, q)
+        np.testing.assert_allclose(a, features.semantic(q, h), atol=1e-14)
+        np.testing.assert_allclose(b, features.structure(text, docs, h), atol=1e-14)
+        # Deep-only changes cannot affect any earlier block.
+        h[32:] *= -1
+        np.testing.assert_allclose(a[:-6], features.semantic(q, h)[:-6], atol=1e-14)
+        np.testing.assert_allclose(b[:-8], features.structure(text, docs, h)[:-8], atol=1e-14)
+
+    def test_map_and_unseen_dataset(self):
+        from tokenes_r.experiments.task2_rescue import train, verify_design
+        keys = np.array([("a" if i < 44 else "b", "train", str(i)) for i in range(45)])
+        batch = np.array(["original"]*31+["added"]*14)
+        ix, lengths = np.arange(len(keys)), np.arange(len(keys)) % 3
+        for s in common.SEEDS:
+            x, _ = train.shuffle(ix, keys, batch, lengths, np.random.default_rng(s))
+            y = verify_design.independent_map(ix, keys, batch, lengths, np.random.default_rng(s))
+            np.testing.assert_array_equal(x, y)
+        p = train.reference("identity", keys, ix[:-1], ix[-1:], ix % 2)
+        self.assertEqual(p[0], .5)
+
+    def test_tiny_logistic_fit_and_reference(self):
+        from scipy.special import expit
+        from tokenes_r.experiments.task2_rescue import train
+        rng = np.random.default_rng(42)
+        q = rng.normal(size=(40, 4))
+        r = rng.normal(size=(40, 2))
+        r[:, 1] = 1
+        y = (q[:, 1] > r[:, 0]).astype(int)
+        tr, va = np.arange(32), np.arange(32, 40)
+        p, obj, stats = train.fit({"Q": q, "R": r}, ["Q", "R"], tr, va, y, (tr, va))
+        self.assertEqual(stats["converged"], 1)
+        xq = (q[va]-q[tr].mean(0))/q[tr].std(0)/2.
+        xr = (r[va, 0]-r[tr, 0].mean())/r[tr, 0].std()/np.sqrt(2.)
+        model_p = expit(np.c_[xq, xr, np.zeros(len(va))] @ obj["coef"][0]+obj["intercept"][0])
+        np.testing.assert_allclose(p, model_p)
+        self.assertEqual(obj["coef"][0, -1], 0.)
+        self.assertTrue(np.all(train.reference("constant", [], tr, va, y) == y[tr].mean()))
+
+    def test_sparse_position_contrast(self):
+        from tokenes_r.experiments.task2_rescue.stats import interval, ratio
+        a = ratio(np.array([1., 0., 0.]), np.array([3., 0., 1.]))
+        ci = interval(a)
+        self.assertEqual(ci["invalid"], 1)
+        self.assertEqual(ci["valid"], 1)
+        self.assertEqual(ci["high"], 0.)
+        self.assertAlmostEqual(ci["value"], 1./3.)
