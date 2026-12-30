@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 from threadpoolctl import threadpool_limits
 
-from . import cost, evaluate, p0_pairs, p1_plots, plots, verify_design, verify_metrics, verify_p0
+from . import cost, doc_backend, evaluate, p0_pairs, p1_plots, plots, verify_design, verify_metrics, verify_p0
 from .common import (DATASETS, check_files, inventory, require, roots, sealed,
                      sha, table, verify as verify_file)
 from .train import freeze
@@ -76,6 +76,18 @@ def auxiliary(work, out):
     regular = [r for r in fits if r["method"] != "E4-shuffle"]
     require(len(regular) == 45 and len(fits) == 145, "number of fits")
     flags = [int(r["singletons"]) for r in fits]
+    if (work/"early/complete.json").is_file():
+        early = sealed(work/"early/complete.json")
+        check_files(work/"early", early["artifacts"])
+        for path in (work/"early/models").glob("*.npz"):
+            require(sha(path) == sha(work/"fit/models"/path.name), "unchanged early model")
+        first = evaluate.read_csv(work/"early/within.csv")
+        final = {(r["method"], ""): r for r in evaluate.read_csv(out/"metric_intervals.csv")
+                 if r["metric"] == "within" and r["dataset"] == "all"}
+        final.update({(r["left"], r["right"]): r for r in evaluate.read_csv(out/"paired.csv")
+                      if r["metric"] == "within" and r["dataset"] == "all"})
+        require(len(first) == 9 and all(r[k] == final[r["left"], r["right"]][k] for r in first
+                for k in ("value", "low", "high", "valid", "invalid")), "early score agreement")
     smoke_max = 0.
     for name in ("E0", "E1", "identity"):
         paths = [work/s/f"models/{name}_fold0.npz" for s in ("smoke_fit", "fit")]
@@ -116,6 +128,28 @@ def verify(work, out):
     verify_p0.verify_tables(work, out)
     checks = dict(questions=len(verified), unique_terminals=info["valid"], original_orders=8*len(verified),
                   **info["duplicates"], frozen_sha256=frozen)
+    if (work/"bge/cuda/device.json").is_file():
+        plan, spec, signature = doc_backend.check_device(work)
+        root = work/"bge"
+        run = sealed(root/"complete.json")
+        dense = sealed(work/"features/dense.json")
+        require(run["signature"] == signature and run["docs"] == plan["count"] and
+                dense["documents"] == sha(root/"complete.json") and
+                len(run["files"]) == plan["shards"] and all(p.startswith("cuda/shards/") for p in run["files"]),
+                "mixed or incomplete document backend")
+        checks.update(document_backend=spec["device"], document_count=run["docs"],
+                      document_fixed_error=run["max_abs"], device_manifest=signature)
+        if "cpu_partial" in run:
+            prior = run["cpu_partial"]
+            check_files(root, prior["files"])
+            count, error = 0, 0.
+            for name in prior["files"]:
+                with np.load(root/name) as a, np.load(root/"cuda"/name) as b:
+                    require(np.array_equal(a["ix"], b["ix"]), "cross-device control alignment")
+                    count += len(a["ix"])
+                    error = max(error, float(np.max(np.abs(a["vectors"]-b["vectors"]))))
+            require(count == prior["docs"] and error == prior["max_abs"], "cross-device error")
+            checks.update(cpu_control_docs=count, cpu_control_max_abs=error)
     checks.update(verify_design.verify_features(work))
     checks.update(verify_design.verify_models(work))
     checks.update(verify_metrics.verify_all(work, out))

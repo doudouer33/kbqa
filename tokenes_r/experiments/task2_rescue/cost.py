@@ -1,4 +1,4 @@
-"""Cost denominators and clocks for stages that actually ran on CPU."""
+"""Cost denominators and clocks for CPU stages and a separately authorized document device."""
 from datetime import datetime
 import platform
 from pathlib import Path
@@ -22,16 +22,16 @@ def costs(work):
     plan = sealed(work/"bge/plan.json")
     smoke = sealed(work/"bge/smoke.json")
     doc = sealed(work/"bge/complete.json")
-    fields = dict(retrieval_calls=0, generation_calls=0, judge_calls=0, device="CPU")
+    fields = dict(retrieval_calls=0, generation_calls=0, judge_calls=0)
     records = []
 
-    def record(stage, n, unit, seconds, *, timing=None, sample_unit=None, peak=None, **more):
+    def record(stage, n, unit, seconds, *, timing=None, sample_unit=None, peak=None, device="CPU", **more):
         clock = dict(p50_ms=None, p95_ms=None, samples=None)
         if timing is not None:
             clock = {k: timing[k] for k in clock}
         records.append(dict(stage=stage, n=n, unit=unit, seconds=seconds,
                             units_per_s=n/seconds if seconds else None,
-                            sample_unit=sample_unit, **clock, peak_process_mib=peak, **fields, **more))
+                            sample_unit=sample_unit, **clock, peak_process_mib=peak, device=device, **fields, **more))
 
     record("Q_cache", 2000, "question", None, cache_hits=2000, precision="FP32",
            notes="Frozen query CLS reused. No new query inference except validation.")
@@ -55,25 +55,47 @@ def costs(work):
            notes="Right truncation at 512 including special tokens. No model inference.")
     record("BGE_validation", 1, "fixed_batch", smoke["batch_s"], precision="FP32",
            peak=smoke["peak_mib"], threads=smoke["threads"], notes="Second fixed batch of 16 only.")
+    device = doc.get("device", "CPU")
+    if device != "CPU":
+        accel = sealed(work/"bge/cuda/smoke.json")
+        record("BGE_CUDA_validation", 1, "fixed_batch", accel["batch_s"], precision="FP32",
+               peak=accel["peak_mib"], device=device, notes="Second fixed batch of 16, output to host.")
+        if "cpu_partial" in doc:
+            prior = doc["cpu_partial"]
+            starts = sorted((work/"logs").glob("encode-*/[0-9]*.start"))
+            ends = [p.with_suffix(".end") for p in starts]
+            runtime = None
+            if starts and all(p.is_file() for p in ends):
+                runtime = duration(min(p.read_text() for p in starts), max(p.read_text() for p in ends))
+            record("BGE_CPU_interrupted", prior["docs"], "checkpointed_text", runtime,
+                   timing=prior["batches"], sample_unit="batch_up_to_16", peak=prior["peak_mib"],
+                   threads=",".join(map(str, prior["threads"])), workers=prior["workers"], precision="FP32",
+                   notes="Wall includes setup and partial work until migration. Batch times only for "
+                   "completed shards. Separate controls only, overlap with CUDA, excluded from D/S.")
     wall = duration(doc["start"], doc["end"])
     record("BGE_encode_wall", plan["count"], "unique_text", wall, timing=doc["batches"],
-           sample_unit="batch_up_to_16", peak=doc["peak_mib"], workers=doc["workers"],
-           threads=doc["threads"][0], precision="FP32", positions=basic["positions"],
+           sample_unit="batch_up_to_16", peak=doc["peak_mib"], workers=doc["workers"], device=device,
+           gpu_allocated_mib=doc.get("gpu_allocated_mib"), gpu_reserved_mib=doc.get("gpu_reserved_mib"),
+           threads=",".join(map(str, doc["threads"])), precision="FP32", positions=basic["positions"],
            unique_passages=basic["unique_ids"], tokens=plan["tokens"], truncated=plan["trunc_unique"],
            cache_hits=basic["hits"], notes="First to last shard, includes gaps and saves between shards. "
            "Per-batch times are model forward and normalization, excluding warmup.")
     record("BGE_worker_sum", plan["count"], "unique_text", doc["batches"]["seconds"],
-           precision="FP32", notes="Sum of forward batch seconds over both workers. Overlaps wall time.")
-    launch = sorted((work/"logs").glob("encode-*/[0-9]*.start"))
+           precision="FP32", device=device, notes="Sum of forward batch seconds over all workers. Overlaps wall time.")
+    if device != "CPU":
+        launch = sorted((work/"logs").glob("cuda-*/start"))
+        launch = [x for x in launch if (x.parent/"exit").exists() and (x.parent/"exit").read_text().strip() == "0"]
+    else:
+        launch = sorted((work/"logs").glob("encode-*/[0-9]*.start"))
     launch = [p for p in launch if duration(p.read_text(), doc["end"]) >= 0]
     if launch:
-        end = [x.with_suffix(".end") for x in launch]
+        end = [x.with_suffix(".end") if device == "CPU" else x.parent/"end" for x in launch]
         if all(x.is_file() for x in end):
             first, last = min(x.read_text() for x in launch), max(x.read_text() for x in end)
             record("BGE_total_wall", plan["count"], "unique_text", duration(first, last),
-                   precision="FP32", workers=doc["workers"], threads=doc["threads"][0],
+                   precision="FP32", device=device, workers=doc["workers"], threads=",".join(map(str, doc["threads"])),
                    notes="From worker launch to exit, including initialization, model hash, loading, "
-                   "one warmup batch per worker and writes. Excludes tokenization and validation.")
+                   "warmup and writes. Includes in-process CUDA validation. Excludes tokenization and CPU smoke.")
     for block in ("D", "S"):
         record(block, 2000, "question", dense[block]["seconds"], timing=dense[block],
                sample_unit="question", peak=dense["peak_mib"], precision="FP64", threads=1,
@@ -95,13 +117,18 @@ def costs(work):
                    peak=max(float(x["peak_mib"]) for x in part),
                    notes="Fold batches. Prepare includes held-out scaling; fit excludes I/O and shuffling. "
                    "References include lookup. Peak is cumulative process high-water mark.")
-    record("fit_job_wall", 145, "fold_method", duration(*[sealed(work/"fit/complete.json")[s]
-           for s in ("start", "end")]), notes="All 135 LogisticRegression fits plus 10 reference lookups, "
+    fit_jobs = [sealed(work/"fit/complete.json")]
+    if (work/"early/complete.json").is_file():
+        fit_jobs.append(sealed(work/"early/complete.json"))
+    wall = sum(duration(m["start"], m["end"]) for m in fit_jobs)
+    record("fit_job_wall", 145, "fold_method", wall,
+           notes="Sum of active fit stages, 135 LogisticRegression fits plus 10 reference lookups, "
            "including transformations, permutations and artifact writes.")
     evaluated = sealed(work/"evaluation/complete.json")
     record("evaluate_wall", REPS, "bootstrap_replicate", duration(evaluated["start"], evaluated["end"]),
            notes="All metrics, intervals, negative groups and table writes together. No retraining.")
-    return records
+    fields = dict.fromkeys(k for row in records for k in row)
+    return [fields | row for row in records]
 
 
 def provenance(work, out):
@@ -119,7 +146,14 @@ def provenance(work, out):
     plan, doc = sealed(work/"bge/plan.json"), sealed(work/"bge/complete.json")
     selected = {k: plan[k] for k in ("signature", "tokens", "count", "max_before", "trunc_unique",
                                       "trunc_positions", "shards")}
-    selected.update(max_abs=doc["max_abs"], threads=doc["threads"], workers=doc["workers"])
+    selected.update(max_abs=doc["max_abs"], threads=doc["threads"], workers=doc["workers"],
+                    actual_device=doc.get("device", "CPU"))
+    if "device" in doc:
+        selected["execution_addendum"] = sealed(work/"bge/cuda/device.json")
+        selected["execution_sha256"] = sha(work/"bge/cuda/device.json")
+        selected["cuda_validation"] = sealed(work/"bge/cuda/smoke.json")
+        if "cpu_partial" in doc:
+            selected["cpu_partial"] = {k: v for k, v in doc["cpu_partial"].items() if k != "files"}
     selected.update({k: v for k, v in sealed(work/"bge/smoke.json").items()
                      if k in ("query_max_abs", "repeat_max_abs")})
     runs = {}
@@ -129,6 +163,10 @@ def provenance(work, out):
         file = work/(name+".json")
         info = sealed(file)
         runs[name] = dict(start=info["start"], end=info["end"], sha256=sha(file))
+    if (work/"early/complete.json").is_file():
+        early = sealed(work/"early/complete.json")
+        runs["early/complete"] = dict(start=early["start"], end=early["end"], methods=early["methods"],
+                                      sha256=sha(work/"early/complete.json"))
     cpu = next((x.split(":", 1)[1].strip() for x in Path("/proc/cpuinfo").read_text().splitlines()
                 if x.startswith("model name")), platform.machine())
     save(out/"provenance.json", dict(preflight=sha(work/"preflight.json"), frozen=sha(work/"freeze.json"),

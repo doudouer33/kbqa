@@ -73,18 +73,23 @@ prepare_run() {
     module_run corpus
     module_run verify_design --basic
     module_run train --smoke
+    module_run early prepare
+    module_run early_scores
     module_run encode prepare
     OMP_NUM_THREADS=${DOC_THREADS:-9} MKL_NUM_THREADS=${DOC_THREADS:-9} module_run encode smoke
 }
 encode_run() {
-    if [[ -s "$work/bge/complete.json" ]]; then
+    if [[ -s "$work/bge/complete.json" || -s "$work/bge/cuda/finished.json" ]]; then
         module_run progress
+    elif [[ -n ${TASK2_AUTHORIZED_GPU:-} || -s "$work/bge/cuda/device.json" ]]; then
+        execute bash "$src/encode_gpu.sh" "$run"
     else
         execute bash "$src/encode_cpu.sh" "$run"
     fi
 }
 finish_run() {
-    execute "$py" -c 'import sys; from tokenes_r.experiments.task2_rescue import features, common; features.dense(common.roots(sys.argv[1])[0])' "$run"
+    module_run doc_backend
+    module_run early register
     module_run train
     module_run evaluate
     module_run cost

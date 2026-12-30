@@ -94,3 +94,11 @@ DrKnow_base 下从仓库根目录执行 python -m tokenes_r.experiments.sensitiv
 P0 提交 0042703 已推送核验。新增 [复现入口说明](docs/runbooks/TASK2_RESCUE.md)。从根目录执行 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1，末尾分别接 tests、preflight、p0、prepare、status，各阶段已验证退出 0。首次 prepare 在封装命令误用 features.roots 处退出 1，保留原日志。改成 common.roots 后完整通过，没有改动冻结模块。复核 2,000 行源特征，Q、R65、R、C 的最大绝对误差分别为 0、1.78e−15、2.49e−14、3.55e−15。33 个测试通过。P1 主程序、复算、图表与成本代码已就绪，正式拟合和最终产物仍待编码结束后验证。
 
 tmux 会话 task2-rescue-v1 于 11:04:17 UTC 启动，日志在 cache/task2_rescue/v1/logs/encode-20261230T110417Z-eFoW。11:24 已验证 45/489 个分片，11,520/124,939 份唯一文本。无服务或 GPU 操作。下一条命令为 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 status。进程完成后检查控制器退出码为 0，再执行同入口 finish 和 verify；如中断且控制器无活动，先用 encode 恢复。不得根据外折结果改动冻结配置。
+
+### 任务二 v1 · 12:05 UTC 设备授权与分阶段拟合
+
+入口与复核程序 f12aefa 已推送核验。使用冻结的 fit_fold 提前运行 python -m tokenes_r.experiments.task2_rescue.early v1 prepare 和 early_scores v1，两者退出 0。六组各覆盖 671 题，文件保留在 cache/task2_rescue/v1/early。显式列举题对复算吻合。E0、E1、E2、E1-65 的同集同折 AUROC 分别 0.5374、0.5406、0.5293、0.5524，两参照为 0.5。配置、抽样与判定条件不变，主比较未出。11:48:47 启动两个空闲物理核单线程协助主进程，调用冻结的编码函数。
+
+12:00 UTC 用户单独授权本地空闲 RTX 4090。唯一该型号卡在检查时连续 0% 利用率、15 MiB、无计算进程。仅将其用于本地冻结 BGE-M3 的 FP32 文档推理。12:02:02 UTC 从根目录执行 TASK2_AUTHORIZED_GPU="$APPROVED_CARD" bash tokenes_r/experiments/task2_rescue/encode_gpu.sh v1，CUDA 11.8 停用 TF32，独立设备清单 SHA-256 e476f8e0fb44ac19a21948975a9ac69cf2d4ebd65d783c9969ba1c33806c426e。固定 16 段重复最大绝对差 0，与 CPU 比较为 4.545e−7。验证后按身份与锁停止本任务四个 CPU 编码进程，两个控制器退出 143。保留已完成的 126 片、32,256 段用于交叉复核。独立 GPU 运行每个唯一文本一次，不混用两套分片，未改原训练前清单或历史产物。新日志在 cache/task2_rescue/v1/logs/cuda-20261230T120202Z-PpJ7。
+
+再次执行 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 prepare 退出 0。四组单测共 35 项通过，四个 Bash 入口语法通过。运行状态看 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 status。已衔接编码完成后执行同入口的 finish 和 verify。正式 D/S 和全组评估待完成，尚未判断假设。

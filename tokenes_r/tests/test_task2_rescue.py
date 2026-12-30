@@ -331,3 +331,37 @@ class IndependentDesign(unittest.TestCase):
         self.assertEqual(ci["valid"], 1)
         self.assertEqual(ci["high"], 0.)
         self.assertAlmostEqual(ci["value"], 1./3.)
+
+
+class ExecutionSafety(unittest.TestCase):
+    def test_gpu_opt_in_and_busy_card(self):
+        from unittest.mock import patch
+        from tokenes_r.experiments.task2_rescue import accelerate
+        with patch.dict("os.environ", {"CUDA_VISIBLE_DEVICES": "2", "HF_HUB_OFFLINE": "1",
+                                       "CUBLAS_WORKSPACE_CONFIG": ":4096:8"}):
+            with patch.object(accelerate.subprocess, "check_output") as smi:
+                for selection in ("", "2,3", "3", None):
+                    with self.assertRaises(ValueError):
+                        accelerate.eligible(selection)
+                smi.assert_not_called()
+                for gpu, app in [("15, 0", "2415"), ("1000, 0", ""), ("15, 20", "")]:
+                    smi.side_effect = [f"NVIDIA GeForce RTX 4090, GPU-x, {gpu}, driver", app]
+                    with self.assertRaises(ValueError):
+                        accelerate.eligible("2")
+                smi.side_effect = ["NVIDIA GeForce RTX 4090, GPU-x, 15, 0, driver", ""]
+                self.assertEqual(accelerate.eligible("2"), ("NVIDIA GeForce RTX 4090", "GPU-x", "driver"))
+
+    def test_no_mixing_or_reordering(self):
+        from tokenes_r.experiments.task2_rescue import encode
+        with tempfile.TemporaryDirectory() as folder:
+            x = np.eye(2, 1024, dtype=np.float32)
+            ix = np.array([18, 19])
+            path = Path(folder)/"shard.npz"
+            common.savez(path, ix=ix, vectors=x, signature="CPU", checksum=encode.content_hash(x, ix),
+                         meta="{}")
+            v, _ = encode.validate_shard(path, "CPU", ix)
+            np.testing.assert_array_equal(v, x)
+            with self.assertRaises(ValueError):
+                encode.validate_shard(path, "GPU", ix)
+            with self.assertRaises(ValueError):
+                encode.validate_shard(path, "CPU", ix[::-1])
