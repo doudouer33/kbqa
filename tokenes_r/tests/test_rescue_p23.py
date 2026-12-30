@@ -144,3 +144,71 @@ class ScopeTests(unittest.TestCase):
         out = multiple(data, "Q", [0, 1], [2], labels)
         self.assertEqual(out["p"][0, 0], 0.)
         np.testing.assert_allclose(out["Q_mu"], [1.5, 2.5])
+
+
+class DeployTests(unittest.TestCase):
+    def test_chain_rule_and_no_need_gate(self):
+        from tokenes_r.experiments.rescue_p23.route import decisions, gains
+        # Even need=.12 can win on a low-risk action at a sufficiently small penalty.
+        g = gains(np.array([[.4]]), np.array([.2]), np.eye(7)[:1], np.full((1, 7), .1))
+        np.testing.assert_allclose(g, [[0, .08]+[-.04]*6])
+        result = decisions(g, np.arange(8)[None, :]*1000, grid=[0, .01, .09])
+        np.testing.assert_array_equal(result.ravel(), [1, 1, 0])
+        with self.assertRaises(ValueError):
+            decisions(g, np.ones((1, 8)))
+
+    def test_smallest_budget_on_ties(self):
+        from tokenes_r.experiments.rescue_p23.route import decisions
+        self.assertEqual(decisions(np.ones((1, 8)), np.arange(8)[None, :], [0])[0, 0], 0)
+
+    def test_cost_only_brackets_and_ties(self):
+        from tokenes_r.experiments.rescue_p23.route import bracket, interpolate
+        cost = np.array([[200., 100., 200., 500.], [150., 220., 210., 100.]])
+        target = np.array([[150., 200.], [110., 220.]])
+        bounds = bracket(cost, target)
+        np.testing.assert_allclose(interpolate(cost, bounds), target)
+        self.assertEqual(bounds[0][0, 1], 0)
+        self.assertEqual(bounds[1][0, 1], 0)
+        y = np.tile([0., 1., 1., 1.], (2, 1))
+        np.testing.assert_allclose(interpolate(y, bounds), [[.5, 0.], [.8, 1.]])
+        with self.assertRaises(ValueError):
+            bracket(cost, np.array([[99.], [110.]]))
+
+    def test_random_within_dataset_and_fold(self):
+        from tokenes_r.experiments.rescue_p23.route import LAMBDAS, candidates
+        choices = np.tile([0, 2, 2, 0, 0, 0], (len(LAMBDAS), 1))
+        ids, p, _ = candidates("Random", {"M3": choices}, np.array(list("aaaabb")), np.arange(6) % 2)
+        self.assertEqual(ids[0], 0)
+        np.testing.assert_allclose(p[0, :, 2], [.5, .5, .5, .5, 0, 0])
+        np.testing.assert_allclose(p.sum(-1), 1)
+
+    def test_rematch_with_query_resampling(self):
+        from tokenes_r.experiments.rescue_p23.routing_eval import rematch
+        w = np.array([[1., 1.], [2., 0.]])
+        inp = np.array([[0., 0.], [100., 300.]])
+        acc = np.array([[0., 1.], [1., 1.]])
+        scores, bounds = rematch(w, inp, acc, np.array([[60.], [40.]]))
+        np.testing.assert_allclose(bounds[-1][:, 0], [.25, .60])
+        np.testing.assert_allclose(scores[:, 0], [.625, .60])
+
+    def test_fixed_empirical_hull(self):
+        from tokenes_r.experiments.rescue_p23.routing_eval import empirical_hull
+        self.assertEqual(empirical_hull(np.arange(4), np.array([.4, .2, .6, .61])), [0, 2, 3])
+
+    def test_success_failure_ties(self):
+        from tokenes_r.experiments.rescue_p23.mechanism import order_wins
+        wins, pairs = order_wins(np.array([[1, 0, 0, 0], [1, 1, 1, 1]]),
+                                 np.array([[3, 1, 3, 2], [1, 3, 4, 5]]))
+        np.testing.assert_allclose(wins, [2.5/3, 0])
+        np.testing.assert_array_equal(pairs, [3, 0])
+
+    def test_opposite_constants(self):
+        from tokenes_r.experiments.rescue_p23.classification import intersections
+        ya, yb = np.zeros((4, 7, 4)), np.zeros((4, 5, 4))
+        ya[0, 2:, 1] = 1
+        yb[0, :, 2] = 1
+        yb[1] = 1
+        rows = intersections(ya, yb, np.ones((3, 4)), np.array(["nq"]*4), np.zeros(4))
+        result = next(r for r in rows if r["metric"] == "B_given_A" and r["dataset"] == "all")
+        self.assertEqual((result["n11"], result["eight"], result["opposite_constants"]), (1, 2, 1))
+        self.assertEqual(result["value"], 1.)

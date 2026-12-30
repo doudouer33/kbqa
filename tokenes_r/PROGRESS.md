@@ -128,3 +128,9 @@ tmux 会话 task2-rescue-v1 于 11:04:17 UTC 启动，日志在 cache/task2_resc
 协议提交 016b75a 已推送并核验 main。先在 p23v1 完成 prepare、train smoke、logistic history。以 python -m tokenes_r.experiments.rescue_p23 为模块前缀。预处理重验 489 个正式分片与全部 42 列 D，一致。7 组 2 轮以内的训练子集冒烟成功。MTL 的 positive_index 初次被当成整数字符串，退出 1，改成先验证 1–7 整数值再读取后退出 0；原五折 L6 分数、MTL 九个历史策略核验通过。只读源盘，无新增编码。测试 python -m unittest tokenes_r.tests.test_rescue_p23 tokenes_r.tests.test_task2_rescue tokenes_r.tests.test_docs tokenes_r.tests.test_g2 tokenes_r.tests.test_learning_curve 两次均 47 项通过。bash -n tokenes_r/experiments/rescue_p23/run.sh 通过。
 
 为逐个匹配 P1 供体，把分组排序字段从布尔恢复为原始批次名称并增加 P1 映射断言。该修改早于正式拟合及对照，未查看实验效果。保留工程冒烟目录，按同一冻结配置在新目录 p23main 重验和正式运行。下一条命令 bash tokenes_r/experiments/rescue_p23/run.sh p23main prepare，完成后同入口 first。当前尚未产生新模型正式外折指标。
+
+### 12:59 UTC · preliminary 单种子
+
+训练前提交 a22ad46 已推送并核验。DrKnow_base 由仓库根运行 bash tokenes_r/experiments/rescue_p23/run.sh p23main prepare 及同入口 first，12:47:59–12:49:15、12:49:16–12:49:33 UTC，退出均 0。正式验签与七组训练子集冒烟完成，P1 三份对照概率最大差 0，120 次对照拟合和 150 个固定任务输出拟合成功，随后 seed 42 完成 35/35 神经网络折次。日志位于 cache/task2_rescue/p23main/logs。各单模块依次运行 collate、route、classification、routing_eval、mechanism、audit、verify，均退出 0。原始导出独立检查 68,000 个键。新增路由测试后运行同入口 tests 共 55 项通过，preliminary 复用已签名输出和复算检查表，退出 0。45 类 3,944 次比对，折 0 七个模型全量从头重训完全相同，P2 主差区间误差 0，P3 配对差和区间最大误差 1.67e−16。
+
+[中期结果](results/task2_rescue/p23main/preliminary/REPORT.md)只含 42。P2 同集同折 M3−M2 为 −0.00086 [−0.00690, +0.00490]。Fixed-8 成本 1377.530，P3 为 −0.270 个百分点 [−0.538, +0.043]。两项均未支持提升。中报推送并核验后下一条为 bash tokenes_r/experiments/rescue_p23/run.sh p23main rest，然后同入口 final，冻结设计不变。

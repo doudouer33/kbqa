@@ -1,0 +1,46 @@
+check,comparisons,max_abs,tolerance
+LR outer train,120,0.0,0
+LR outer validation,120,0.0,0
+control means,340,2.3314683517128287e-15,1e-10
+control sd,340,4.579669976578771e-16,1e-10
+"LR Q,R retained optimality",120,6.437240881410151e-08,1e-05
+supplementary probabilities,24,1.3877787807814457e-15,1e-10
+D donors same P1 mapping,200,0.0,0
+incremental train-only input,5,1.8189894035458565e-12,1e-10
+budget baseline train quality,30,0.0,1e-10
+budget baseline train input,30,1.8189894035458565e-12,1e-10
+task c training eligibility,10,0.0,0
+task c target rate,10,0.0,1e-10
+fixed test keys,30,0.0,0
+fixed mean,75,0.0,1e-10
+fixed sd,75,0.0,1e-10
+"fixed c,a,b predictions",30,6.661338147750939e-16,1e-10
+task a training eligibility,10,0.0,0
+task a target rate,10,0.0,1e-10
+task b training eligibility,10,0.0,0
+task b target rate,10,0.0,1e-10
+P2 outer train,35,0.0,1e-10
+P2 all-question OOF,35,0.0,1e-10
+P2 disjoint inner split,35,0.0,1e-10
+inner BCE epoch,35,0.0,1e-10
+neural training mean,250,0.0,1e-10
+neural training sd,250,0.0,1e-10
+r NumPy from original features only,35,1.1920928955078125e-07,2e-06
+OOF assembled r,35,0.0,0
+fold 0 refit,263,0.0,0
+ranking support,25,1.3476502358500397e-08,1e-07
+position mean valid A only,280,0.0,1e-10
+position sd valid A only,280,0.0,1e-10
+P2 bootstrap indices,1,0.0,0
+sklearn and pair-count metrics,186,3.3306690738754696e-16,1e-10
+p2 within paired interval,56,0.0,1e-10
+lr within paired interval,35,0.0,1e-10
+P3 bootstrap indices,1,0.0,0
+G from absolute expected accuracy,7,2.220446049250313e-16,1e-10
+all lambda decisions,9,0.0,0
+policy mass,12,1.1102230246251565e-16,1e-10
+cost rematch expectation,12,1.1102230246251565e-16,1e-10
+P3 original-answer lookup,216,2.7284841053187847e-12,1e-08
+matched inputs,36,4.547473508864641e-13,1e-08
+local matched lookup,180,2.7284841053187847e-12,1e-08
+P3 rematched paired interval,36,1.6653345369377348e-16,1e-10

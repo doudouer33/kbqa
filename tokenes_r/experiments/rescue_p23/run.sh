@@ -37,9 +37,23 @@ function prepare_rescue_inputs() {
     run_rescue_module logistic fixed
     run_rescue_module logistic control
 }
+function summarize_rescue_results() {
+    local part=$1
+    run_rescue_module collate "$part"
+    run_rescue_module route "$part"
+    run_rescue_module classification control
+    run_rescue_module classification "$part"
+    run_rescue_module routing_eval "$part"
+    run_rescue_module mechanism "$part"
+    run_rescue_module audit
+    run_rescue_module verify "$part"
+}
 case "$action" in
     tests) run_rescue_tests ;;
     prepare) prepare_rescue_inputs ;;
     first|rest|all) run_rescue_module train "$action" ;;
-    *) echo 'Expected tests, prepare, first, rest or all.' >&2; exit 2 ;;
+    preliminary) summarize_rescue_results first ;;
+    final) summarize_rescue_results final ;;
+    verify) run_rescue_module verify final ;;
+    *) echo 'Expected tests, prepare, first, rest, all, preliminary, final or verify.' >&2; exit 2 ;;
 esac
