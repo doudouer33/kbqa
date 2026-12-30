@@ -1,0 +1,31 @@
+{
+  "version": "p23v1",
+  "base": "ed1ac1c97623f2e9a17addf377879ce6e11bb7a0",
+  "source": "v1",
+  "p1_lock": "811fd401fae4a8b14ebc41c8b8c50a438c7e788938f6bb6571c88846d21084f9",
+  "slots": "b68b7aef2676118c808a2f3149bce0e0eab440484de447ad1964ae5d26ceae7e",
+  "basic": "963b75992442ae19bf58f1ccf7ba5c1d7ef3be1e2be6ae30a296e1a83e5700e2",
+  "dense": "17a9688959122f40a53279b2735531eea4bb0c53b0afc373fe09ae5aa9772b2a",
+  "budgets": [0, 1, 2, 4, 8, 16, 32, 64],
+  "a_slots": [1, 2, 4, 4, 4, 4, 4],
+  "seeds": [42, 43, 44, 45, 46],
+  "models": ["Q-only", "M0", "M1", "M2", "M3", "M4", "M3-noRank"],
+  "blocks": ["Q", "R", "D", "S"],
+  "positions": ["rank1_pos", "best_pos", "best_rank", "best_cos", "best_left", "best_right", "first_cos", "last_cos", "rank_pos", "cos_pos", "cos_edge", "cos_center", "cos_spread", "top_gap", "complement_gain", "complement_gap", "complement_center", "complement_edge"],
+  "position_control_seed": 20261230,
+  "train": {
+    "device": "cpu", "dtype": "float32", "optimizer": "AdamW", "lr": 0.001,
+    "weight_decay": 0.0001, "batch": 64, "hidden": 64, "aux_hidden": 32,
+    "activation": "ReLU", "dropout": 0.25, "max_epochs": 60, "patience": 8,
+    "inner": 0.15, "min_sd": 1e-8, "clip_z": 5, "grad_clip": 5,
+    "set_weight": 0.5, "direct_weight": 0.5, "residual_weight": 0.5, "rank_weight": 0.25
+  },
+  "logit": {"C": 1.0, "solver": "lbfgs", "tol": 1e-8, "max_iter": 3000, "random_state": 42},
+  "statistics": {"reps": 2000, "seed": 42, "threshold": 0.5, "interval": [2.5, 97.5]},
+  "p2_primary": ["M3", "M2", "within"],
+  "p3_primary": ["M3", "M2", "String Acc", 8],
+  "cost_points": [4, 8, 16],
+  "lambda_log10": [-5, 1, 241],
+  "historical_grid": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+  "shuffle_seeds": [42, 61]
+}

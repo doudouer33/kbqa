@@ -116,3 +116,9 @@ tmux 会话 task2-rescue-v1 于 11:04:17 UTC 启动，日志在 cache/task2_resc
 12:13:11 UTC 额外执行 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 resume。全部科学结果校验和保持，已完成分片与模型复用，未重新占卡。末段 test_docs 在 P1 报告先于总报告写完时检测到 REPORT.md 链接尚无目标，12:14:52 退出 1。两个报告写完后相同 35 项测试已通过，保留第一次的 recovery-attempt.log。12:15:18 开始再次完整检查断点恢复，记录在 logs/recovery-complete.log。所有原始运行和中止记录均保留。
 
 12:19:10 UTC。v1 resume 全流程 28 个步骤均退出 0。恢复前后 47 项哈希相同，包含全部 44 个非 Markdown 发布文件和本地 OOF、freeze.json、dense.npz。发布前再对照 CSV 抽查 P0 报告 195 项、P1 表格 367 项数值，核验 49 项实现指纹与 Git 对象一致。临时文档数值检查首次无法解析带千位分隔符的整数，清除格式符后通过，未改实验数据。仅提交任务二目录、单测、运行手册、计划进度及脱敏结果。见[总报告](results/task2_rescue/v1/REPORT.md)。本轮 P0/P1 验收完成，主假设证据不足，保留全部结果，在此停止等待审阅。仅复核可从根目录执行 bash tokenes_r/experiments/task2_rescue/reproduce.sh v1 verify。
+
+## 2026-12-30 UTC · Conditional Rescue P2/P3 预注册
+
+12:36 UTC 起。用户解除 P1 后停止限制并批准 P2/P3。已读开发规则、计划、交接、README、v2、任务二协议、P0/P1 三份报告、多任务与 need 诊断、G2。main 与 git ls-remote origin refs/heads/main 均为 ed1ac1c。原有未提交改动与逐题文件保持，本轮只按明确路径暂存。PowerEdge 空余磁盘约 1.3 TiB，40 个逻辑核。DrKnow_base Python 3.13.13，numpy 2.5.2、scipy 1.18.0、sklearn 1.9.0、torch 2.7.1+cu118，CUDA_VISIBLE_DEVICES 为空。复用 v1 的 slots、basic、dense、489 个正式向量分片、历史 OOF 与折参数。原题的缓存平均输入 110.535、268.317、427.848、743.623、1377.530、2651.965、5193.168、10278.489。确认新目录 cache/task2_rescue/p23v1 被忽略。
+
+本轮[协议](docs/protocol/RESCUE_P23.md)和[配置](docs/protocol/RESCUE_P23.json)先于实施冻结。尚未拟合或查看新实验效应。初始验证从根目录执行 python -m json.tool tokenes_r/docs/protocol/RESCUE_P23.json 和 python -m unittest tokenes_r.tests.test_docs，均退出 0。下一步实现缓存验签、纯 CPU 模型和测试，随后 seed 42，保留中期快照后再跑其余种子。
