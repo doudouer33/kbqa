@@ -122,3 +122,9 @@ tmux 会话 task2-rescue-v1 于 11:04:17 UTC 启动，日志在 cache/task2_resc
 12:36 UTC 起。用户解除 P1 后停止限制并批准 P2/P3。已读开发规则、计划、交接、README、v2、任务二协议、P0/P1 三份报告、多任务与 need 诊断、G2。main 与 git ls-remote origin refs/heads/main 均为 ed1ac1c。原有未提交改动与逐题文件保持，本轮只按明确路径暂存。PowerEdge 空余磁盘约 1.3 TiB，40 个逻辑核。DrKnow_base Python 3.13.13，numpy 2.5.2、scipy 1.18.0、sklearn 1.9.0、torch 2.7.1+cu118，CUDA_VISIBLE_DEVICES 为空。复用 v1 的 slots、basic、dense、489 个正式向量分片、历史 OOF 与折参数。原题的缓存平均输入 110.535、268.317、427.848、743.623、1377.530、2651.965、5193.168、10278.489。确认新目录 cache/task2_rescue/p23v1 被忽略。
 
 本轮[协议](docs/protocol/RESCUE_P23.md)和[配置](docs/protocol/RESCUE_P23.json)先于实施冻结。尚未拟合或查看新实验效应。初始验证从根目录执行 python -m json.tool tokenes_r/docs/protocol/RESCUE_P23.json 和 python -m unittest tokenes_r.tests.test_docs，均退出 0。下一步实现缓存验签、纯 CPU 模型和测试，随后 seed 42，保留中期快照后再跑其余种子。
+
+### 12:47 UTC · 训练前
+
+协议提交 016b75a 已推送并核验 main。先在 p23v1 完成 prepare、train smoke、logistic history。以 python -m tokenes_r.experiments.rescue_p23 为模块前缀。预处理重验 489 个正式分片与全部 42 列 D，一致。7 组 2 轮以内的训练子集冒烟成功。MTL 的 positive_index 初次被当成整数字符串，退出 1，改成先验证 1–7 整数值再读取后退出 0；原五折 L6 分数、MTL 九个历史策略核验通过。只读源盘，无新增编码。测试 python -m unittest tokenes_r.tests.test_rescue_p23 tokenes_r.tests.test_task2_rescue tokenes_r.tests.test_docs tokenes_r.tests.test_g2 tokenes_r.tests.test_learning_curve 两次均 47 项通过。bash -n tokenes_r/experiments/rescue_p23/run.sh 通过。
+
+为逐个匹配 P1 供体，把分组排序字段从布尔恢复为原始批次名称并增加 P1 映射断言。该修改早于正式拟合及对照，未查看实验效果。保留工程冒烟目录，按同一冻结配置在新目录 p23main 重验和正式运行。下一条命令 bash tokenes_r/experiments/rescue_p23/run.sh p23main prepare，完成后同入口 first。当前尚未产生新模型正式外折指标。
