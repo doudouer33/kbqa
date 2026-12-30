@@ -198,3 +198,28 @@ class Statistics(unittest.TestCase):
             ix = np.repeat(np.arange(len(y)), row)
             self.assertAlmostEqual(a["ap"][i], average_precision_score(y[ix], p[ix]))
             self.assertAlmostEqual(a["auroc"][i], roc_auc_score(y[ix], p[ix]))
+
+
+class Evidence(unittest.TestCase):
+    def test_missing_and_partial(self):
+        from tokenes_r.experiments.task2_rescue.p0 import level
+        result = level(np.array([0, 0, 1, 2, -1]), np.array([0, 2, 2, 2, -1]))
+        np.testing.assert_array_equal(result, [-1, 0, 1, 2, -1])
+
+    def test_all_hits_not_first_only(self):
+        from tokenes_r.experiments.task2_rescue.p0 import bin_and_gap
+        ids = np.array([1, 0, 1, 2])
+        self.assertEqual(bin_and_gap(ids, [2, 3, 4, 1]), (1, 1))
+        self.assertEqual(bin_and_gap(ids, [1, 3, 2, 4]), (0, 2))
+        self.assertEqual(bin_and_gap(ids, [1, 3, 2]), (0, -1))
+        self.assertEqual(bin_and_gap(np.zeros(4), [1, 2, 3, 4]), (-1, -1))
+
+    def test_paired_means(self):
+        from tokenes_r.experiments.task2_rescue.p0 import paired_bins
+        y = np.array([[0, 1, 0, 1], [1, 1, 1, 0]])
+        bins = np.array([[0, 0, 1, 2], [1, 1, 1, 2]])
+        a, b, both, flip = paired_bins(y, bins == 0, bins == 1)
+        self.assertEqual(a[0]-b[0], .5)
+        self.assertTrue(np.isnan(a[1]))
+        np.testing.assert_array_equal(both, [True, False])
+        np.testing.assert_array_equal(flip, [True, False])
