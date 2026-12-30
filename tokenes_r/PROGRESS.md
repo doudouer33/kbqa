@@ -72,3 +72,7 @@ finish3.exit 为 0，16:41 已生成最终报告与七组 PNG、PDF。24,000 终
 测试通过 11 项。初次单线程运行在 E0 逐题分数检查停止，第一折原实现也偏离约 7.47e-5。按 ε 复现设置改为 OMP/MKL 6 线程、OpenBLAS 1 线程，首折偏差回到 4.44e-16，重新跑完整实验，E0 已通过。未放宽容差。首次未完成输出移至本地 cache/sw-single-*。
 
 DrKnow_base 下从仓库根目录执行 python -m tokenes_r.experiments.sensitivity_weighting.run tokenes_r/results/sensitivity_weighting，随后同目录参数依次运行 evaluate、plot、verify，最终退出均为 0。配对分析首次遇到 Arrow 字符串二维索引错误，改为布尔数组后重跑评估，未改变训练。python -m unittest tokenes_r.experiments.sensitivity_weighting.test_model tokenes_r.tests.test_g2 tokenes_r.tests.test_learning_curve 通过 11 项。125 次拟合均收敛，25000 条预测、成本及图表核验通过，主点 E1/E2/E3 原序 30.8/32.7/32.0%，未见可靠同成本提升。详见 results/sensitivity_weighting/REPORT.md。逐题数据仅本地。下一条复核命令为 /media/data/conda/dengxin/DrKnow_base/bin/python -m tokenes_r.experiments.sensitivity_weighting.verify tokenes_r/results/sensitivity_weighting 。
+
+## 2026-12-30 · 任务二协议交接
+
+已写入 [TASK2_RESCUE.md](docs/protocol/TASK2_RESCUE.md)，基线为 381ed708。已核对仓库中的历史汇总和读取逻辑，服务器缓存尚未实机核验，P0/P1 未实现、未运行。下一步在服务器仓库根目录按协议第 4 节做只读预检，使用第 6 节提示词执行。先核对两批数据的键与折，再重训新的原序 E0。旧任务二 0.5984 的标签不同。
